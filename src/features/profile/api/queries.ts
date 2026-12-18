@@ -1,0 +1,85 @@
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { http } from '@/lib/api'
+import { profileKeys } from './keys'
+import type { DocumentFile, DocumentPatch, DocumentsOverview, Preferences, Profile, UploadInput } from './types'
+
+export const profileQuery = () => queryOptions({ queryKey: profileKeys.details(), queryFn: ({ signal }) => http.get<Profile>('/profile', { signal }) })
+export const documentsQuery = () => queryOptions({ queryKey: profileKeys.documents(), queryFn: ({ signal }) => http.get<DocumentsOverview>('/documents', { signal }) })
+export const preferencesQuery = () => queryOptions({ queryKey: profileKeys.preferences(), queryFn: ({ signal }) => http.get<Preferences>('/preferences', { signal }) })
+
+export const useProfile = () => useQuery(profileQuery())
+export const useDocuments = () => useQuery(documentsQuery())
+export const usePreferences = () => useQuery(preferencesQuery())
+
+export function useSaveProfile() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: [...profileKeys.all, 'save'],
+    mutationFn: (p: Profile) => http.put<Profile>('/profile', p),
+    onSuccess: (p) => qc.setQueryData(profileKeys.details(), p),
+  })
+}
+
+export function useSavePreferences() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: [...profileKeys.all, 'save-preferences'],
+    mutationFn: (p: Preferences) => http.put<Preferences>('/preferences', p),
+    onSuccess: (p) => {
+      qc.setQueryData(profileKeys.preferences(), p)
+      // New roles or places change what the agent finds.
+      void qc.invalidateQueries({ queryKey: ['jobs'] })
+    },
+  })
+}
+
+export function useUploadDocument() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: [...profileKeys.all, 'upload'],
+    mutationFn: ({ file, kind, library = true }: UploadInput) => {
+      const form = new FormData()
+      form.append('file', file)
+      form.append('kind', kind)
+      form.append('library', String(library))
+      return http.post<DocumentFile>('/documents', form, { timeoutMs: 120_000 })
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: profileKeys.documents() }),
+  })
+}
+
+/** Optimistic: switches and renames should feel instant. */
+export function useUpdateDocument() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: [...profileKeys.all, 'update-doc'],
+    mutationFn: ({ id, patch }: { id: string; patch: DocumentPatch }) => http.patch<DocumentFile>(`/documents/${id}`, patch),
+    onMutate: async ({ id, patch }) => {
+      await qc.cancelQueries({ queryKey: profileKeys.documents() })
+      const prev = qc.getQueryData<DocumentsOverview>(profileKeys.documents())
+      if (prev) qc.setQueryData<DocumentsOverview>(profileKeys.documents(), { ...prev, items: prev.items.map((d) => (d.id === id ? { ...d, ...patch } : d)) })
+      return { prev }
+    },
+    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(profileKeys.documents(), ctx.prev),
+    onSettled: () => qc.invalidateQueries({ queryKey: profileKeys.documents() }),
+  })
+}
+
+export function useDeleteDocument() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: [...profileKeys.all, 'delete-doc'],
+    mutationFn: (id: string) => http.delete<void>(`/documents/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: profileKeys.documents() }),
+  })
+}
+
+/** Undo for a delete: the API keeps deleted files for a short grace period. */
+export function useRestoreDocument() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: [...profileKeys.all, 'restore-doc'],
+    mutationFn: (id: string) => http.post<DocumentFile>(`/documents/${id}/restore`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: profileKeys.documents() }),
+  })
+}

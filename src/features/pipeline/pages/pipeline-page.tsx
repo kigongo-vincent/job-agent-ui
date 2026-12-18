@@ -1,0 +1,360 @@
+import {
+  ArrowsLeftRight,
+  Copy,
+  DotsThree,
+  NotePencil,
+  PencilSimple,
+  Trash,
+  CheckCircle,
+  Columns,
+  SquaresFour,
+  HandWaving,
+  PaperPlaneTilt,
+  Plus,
+  Robot,
+  Trophy,
+  User,
+  UsersThree,
+  XCircle,
+  ChatCircleText,
+} from '@phosphor-icons/react'
+import { AnimatePresence, motion } from 'motion/react'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { useTab } from '@/shared/hooks/use-tab'
+import { Badge, Button, CompanyLogo, EmptyState, Field, Input, Menu, MenuItem, MenuSeparator, MenuSub, Modal, Segmented, Skeleton } from '@/shared/ui'
+import { cn } from '@/shared/lib/cn'
+import { relativeTime } from '@/shared/lib/format'
+import { toneText, type Tone } from '@/shared/lib/tone'
+import { useAddApplication, useApplications } from '../api/queries'
+import { openDraft } from '../model/draft-store'
+import { STAGE_NAME, useAppActions } from '../model/use-app-actions'
+import { toast } from '@/shared/lib/toast'
+import { useNavigate } from '@tanstack/react-router'
+import { STAGES, type Application, type Stage } from '../api/types'
+
+const STAGE: Record<Stage, { label: string; tone: Tone; icon: ReactNode }> = {
+  draft: { label: 'Needs you', tone: 'warning', icon: <HandWaving /> },
+  submitted: { label: 'Sent', tone: 'neutral', icon: <PaperPlaneTilt /> },
+  responded: { label: 'Responded', tone: 'info', icon: <ChatCircleText /> },
+  interview: { label: 'Interview', tone: 'primary', icon: <UsersThree /> },
+  offer: { label: 'Offer', tone: 'success', icon: <Trophy /> },
+  closed: { label: 'Closed', tone: 'neutral', icon: <XCircle /> },
+}
+
+export function PipelinePage() {
+  const { data, isPending, isError, error } = useApplications()
+  const [adding, setAdding] = useState(false)
+  const [tab, setTab] = useTab<Stage | 'all'>(['all', ...STAGES], 'all')
+  const count = (st: Stage) => data?.filter((a) => a.stage === st).length ?? 0
+
+  return (
+    // On desktop the page is exactly one screen tall, so the board fills what's left.
+    <div className="flex flex-col gap-6 lg:h-[calc(100dvh-5rem)]">
+      <header className="page-header flex shrink-0 flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-fg">Applications</h1>
+          <p className="text-[0.9375rem] text-fg-muted">Every job you've applied to, from draft to offer.</p>
+        </div>
+        <Modal
+          open={adding}
+          onOpenChange={setAdding}
+          title="Add an application"
+          description="For jobs you applied to yourself, so your pipeline is complete."
+          trigger={
+            <Button variant="secondary" leading={<Plus />} className="self-start sm:self-auto">
+              Add application
+            </Button>
+          }
+        >
+          <AddForm onDone={() => setAdding(false)} />
+        </Modal>
+      </header>
+
+      {/* Same tab bar as Jobs; a stage tab narrows the board to that column. */}
+      <Segmented
+        label="Show stage"
+        value={tab}
+        onChange={setTab}
+        options={[
+          {
+            value: 'all',
+            label: 'All',
+            icon: <SquaresFour />,
+            count: data?.length,
+          },
+          ...STAGES.map((st) => ({
+            value: st,
+            label: STAGE[st].label,
+            icon: STAGE[st].icon,
+            count: data ? count(st) : undefined,
+          })),
+        ]}
+        className="shrink-0 self-start"
+      />
+
+      {isError ? (
+        <p className="rounded-md bg-danger-soft p-4 text-sm text-danger-fg">{error.message}</p>
+      ) : !isPending && data.length === 0 ? (
+        <EmptyState icon={<Columns />} title="No applications yet" body="Apply to a job, or add one you sent yourself." />
+      ) : (
+        <Board>
+          {(tab === 'all' ? STAGES : [tab]).map((stage) =>
+            isPending ? <Skeleton key={stage} className="h-80 w-80 shrink-0 rounded-xl bg-surface-2" /> : <Column key={stage} stage={stage} items={data.filter((a) => a.stage === stage)} wide={tab !== 'all'} />,
+          )}
+        </Board>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Columns sit straight on the page as panels, like the rest of the app. They scroll
+ * sideways inside the content area, so nothing slides under the sidebar.
+ */
+function Board({ children }: { children: ReactNode }) {
+  return <div className="flex min-h-[28rem] flex-1 snap-x snap-mandatory gap-4 overflow-x-auto pb-2 lg:min-h-80">{children}</div>
+}
+
+/** Drag payload type, so only our cards can be dropped on a column. */
+const DRAG_TYPE = 'application/x-njia-application'
+
+function Column({ stage, items, wide }: { stage: Stage; items: Application[]; wide?: boolean }) {
+  const { label, tone, icon } = STAGE[stage]
+  const { moveTo } = useAppActions()
+  const { data: apps } = useApplications()
+  const [over, setOver] = useState(false)
+  return (
+    <section
+      aria-label={label}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes(DRAG_TYPE)) return
+        e.preventDefault() // allow the drop
+        e.dataTransfer.dropEffect = 'move'
+        setOver(true)
+      }}
+      onDragLeave={(e) => {
+        // Only clear when the pointer actually leaves the column, not when it crosses a child.
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false)
+      }}
+      onDrop={(e) => {
+        e.preventDefault()
+        setOver(false)
+        const [id, from] = e.dataTransfer.getData(DRAG_TYPE).split('|')
+        if (id && from !== stage) {
+          const app = apps?.find((a) => a.id === id)
+          if (app) moveTo(app, stage)
+        }
+      }}
+      className={cn(
+        'flex max-h-full shrink-0 snap-start flex-col rounded-xl bg-surface-1 transition-[box-shadow] duration-150',
+        wide ? 'w-full' : 'w-[85%] sm:w-76 2xl:w-auto 2xl:min-w-72 2xl:flex-1',
+        // The gold ring only appears as a drop target.
+        over && 'ring-2 ring-inset ring-primary',
+      )}
+    >
+      <h2 className="flex items-center gap-2.5 px-5 pb-4 pt-5 font-semibold text-fg">
+        <span className={cn('text-lg', toneText[tone])}>{icon}</span>
+        {label}
+        <span className="text-sm font-normal tabular-nums text-fg-subtle">{items.length}</span>
+      </h2>
+      {/* Each column scrolls on its own when it gets long. */}
+      <ul className={cn('min-h-0 flex-1 gap-2 overflow-y-auto px-3 pb-3', wide ? 'grid content-start lg:grid-cols-3 2xl:grid-cols-4' : 'flex flex-col')}>
+        <AnimatePresence initial={false}>
+          {items.map((a) => (
+            <Card key={a.id} app={a} />
+          ))}
+        </AnimatePresence>
+        {items.length === 0 && <li className="rounded-lg bg-surface-2/50 px-3 py-10 text-center text-sm text-fg-muted">{over ? 'Drop here' : 'Nothing here yet'}</li>}
+      </ul>
+    </section>
+  )
+}
+
+function Card({ app }: { app: Application }) {
+  const needsYou = app.missing > 0
+  const [dragging, setDragging] = useState(false)
+  return (
+    <motion.li layout layoutId={app.id} initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }}>
+      <div
+        draggable
+        onDragStart={(e) => {
+          e.dataTransfer.setData(DRAG_TYPE, `${app.id}|${app.stage}`)
+          e.dataTransfer.effectAllowed = 'move'
+          setDragging(true)
+        }}
+        onDragEnd={() => setDragging(false)}
+        aria-roledescription="Draggable card. Use the actions menu to move it with a keyboard."
+        className={cn('group cursor-grab space-y-3 rounded-lg bg-surface-2 p-3.5 transition-[opacity,background-color] hover:bg-surface-3 active:cursor-grabbing', dragging && 'opacity-40')}
+      >
+        <div className="flex items-start gap-3">
+          <CompanyLogo name={app.company} src={app.companyLogo} size="sm" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-fg">{app.title}</p>
+            <p className="truncate text-sm text-fg-muted">{app.company}</p>
+          </div>
+          <CardMenu app={app} />
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          {app.stage === 'draft' && app.channel !== 'manual' ? (
+            <Badge tone={needsYou ? 'warning' : 'success'} className="min-w-0 truncate">
+              <HandWaving className="size-3.5 shrink-0" /> {needsYou ? `${app.missing} left` : 'Ready to send'}
+            </Badge>
+          ) : app.detail ? (
+            <Badge className="min-w-0 truncate">{app.detail}</Badge>
+          ) : (
+            <span />
+          )}
+          <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-fg-subtle" title={app.updatedBy === 'user' ? 'Updated by you' : 'Updated by the agent'}>
+            {app.updatedBy === 'user' ? <User className="size-3.5" /> : <Robot className="size-3.5" />}
+            {relativeTime(app.updatedAt)}
+          </span>
+        </div>
+        {app.stage === 'draft' && app.channel !== 'manual' && (
+          <div className="flex items-center gap-2 rounded-md bg-surface-1 py-1.5 pr-1.5 pl-3">
+            <p className="min-w-0 flex-1 truncate text-xs text-fg-muted" title={app.needs ?? undefined}>
+              {app.needs ?? 'Needs your input'}
+            </p>
+            <Button size="sm" onClick={() => openDraft(app)} onPointerDown={(e) => e.stopPropagation()}>
+              Finish
+            </Button>
+          </div>
+        )}
+      </div>
+    </motion.li>
+  )
+}
+
+const CLOSE_REASONS = ['Rejected', 'Withdrawn', 'Ghosted', 'Declined offer']
+
+/** Everything else you can do with an application. */
+function CardMenu({ app }: { app: Application }) {
+  const { remove, moveTo } = useAppActions()
+  const navigate = useNavigate()
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(`${app.title} at ${app.company} · ${STAGE_NAME[app.stage]}${app.detail ? ` (${app.detail})` : ''}`)
+      toast.success('Details copied')
+    } catch {
+      toast.error("Couldn't copy")
+    }
+  }
+  return (
+    <Menu
+      label={`More actions for ${app.title}`}
+      trigger={
+        <button
+          type="button"
+          aria-label={`Actions for ${app.title} at ${app.company}`}
+          className="-mr-1.5 -mt-1 grid size-8 shrink-0 place-items-center rounded-md text-fg-subtle transition-colors hover:bg-surface-1 hover:text-fg data-[state=open]:bg-surface-1 data-[state=open]:text-fg"
+        >
+          <DotsThree weight="bold" className="size-5" />
+        </button>
+      }
+    >
+      <MenuSub icon={<ArrowsLeftRight />} label="Move to">
+        {STAGES.filter((st) => st !== 'closed').map((st) => (
+          <MenuItem
+            key={st}
+            disabled={st === app.stage}
+            icon={<span className={cn('text-base', toneText[STAGE[st].tone])}>{STAGE[st].icon}</span>}
+            onSelect={() => moveTo(app, st)}
+            hint={st === app.stage ? 'Here' : undefined}
+          >
+            {STAGE[st].label}
+          </MenuItem>
+        ))}
+      </MenuSub>
+      <MenuSub icon={<span className={cn('text-base', toneText[STAGE.closed.tone])}>{STAGE.closed.icon}</span>} label="Close as">
+        {CLOSE_REASONS.map((r) => (
+          <MenuItem key={r} onSelect={() => moveTo(app, 'closed', r)} hint={app.detail === r ? 'Now' : undefined}>
+            {r}
+          </MenuItem>
+        ))}
+      </MenuSub>
+      <MenuSeparator />
+      {app.stage === 'draft' && app.channel !== 'manual' && (
+        <MenuItem icon={<PencilSimple />} onSelect={() => openDraft(app)}>
+          Finish the draft
+        </MenuItem>
+      )}
+      {app.stage === 'interview' && (
+        <MenuItem icon={<NotePencil />} onSelect={() => void navigate({ to: '/prep' })}>
+          Prep for the interview
+        </MenuItem>
+      )}
+      <MenuItem icon={<Copy />} onSelect={() => void copy()}>
+        Copy details
+      </MenuItem>
+      <MenuSeparator />
+      <MenuItem icon={<Trash />} danger onSelect={() => void remove(app)}>
+        Delete
+      </MenuItem>
+    </Menu>
+  )
+}
+
+function AddForm({ onDone }: { onDone: () => void }) {
+  const add = useAddApplication()
+  const [title, setTitle] = useState('')
+  const [company, setCompany] = useState('')
+  const [stage, setStage] = useState<Stage>('submitted')
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!title.trim() || !company.trim()) return
+    add.mutate(
+      { title: title.trim(), company: company.trim(), stage },
+      {
+        onSuccess: (app) => {
+          toast.success('Application added', {
+            body: `${app.title} · ${app.company} is in ${STAGE_NAME[app.stage]}.`,
+          })
+          onDone()
+        },
+      },
+    )
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Role">
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Backend Developer" autoFocus required />
+        </Field>
+        <Field label="Company">
+          <Input value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Company name" required />
+        </Field>
+      </div>
+      <fieldset className="space-y-2">
+        <legend className="mb-2 text-sm font-medium text-fg">Stage</legend>
+        <div className="flex flex-wrap gap-2">
+          {STAGES.map((s) => (
+            <button
+              key={s}
+              type="button"
+              aria-pressed={stage === s}
+              onClick={() => setStage(s)}
+              className={cn(
+                'flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors',
+                stage === s ? 'bg-primary-soft text-primary-soft-fg' : 'bg-surface-2 text-fg-muted hover:bg-surface-3 hover:text-fg',
+              )}
+            >
+              {stage === s ? <CheckCircle className="size-4" /> : <span className="text-base">{STAGE[s].icon}</span>}
+              {STAGE[s].label}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <div className="flex items-center justify-end gap-3">
+        <Button type="button" variant="ghost" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button type="submit" loading={add.isPending}>
+          Add to pipeline
+        </Button>
+        {add.isError && <p className="text-sm text-danger-fg">{add.error.message}</p>}
+      </div>
+    </form>
+  )
+}

@@ -1,0 +1,104 @@
+/*
+ * ─── Design tokens ──────────────────────────────────────────────────────
+ * The ONLY file in the codebase allowed to contain raw colour values.
+ *
+ * System
+ *  1. Neutrals do the work. A cool-tinted neutral ramp (hue 255, low chroma)
+ *     builds every surface and every piece of text. No pure white, no pure black:
+ *     the lightest surface is L .985 and the darkest text is L .27.
+ *  2. One primary (gold, hue ~85), used sparingly: the main action on a
+ *     screen, the active or selected state, and focus. Never decoration.
+ *  3. Four semantic hues (success, warning, danger, info), used only when the
+ *     colour carries meaning. All are built from the same lightness/chroma
+ *     recipe so they read as one family:
+ *        soft  = tinted surface   (L .945 C .03  | dark L .255 C .03, a hint of hue, not a fill)
+ *        fg    = text/icon on soft (L .45  C .10 | dark L .88 C .07–.11)
+ *        solid = dot/bar/indicator (L .62  C .13 | dark L .72 C .14)
+ *  4. Hierarchy comes from surface steps and spacing, never borders, shadows or gradients.
+ *
+ * Every value is declared once with light-dark(). Theme = system by
+ * default; [data-theme] on <html> forces one.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* Neutral surfaces: canvas, then raised steps */
+  --bg: light-dark(oklch(0.958 0.005 250), oklch(0.18 0.008 255));
+  --surface-1: light-dark(oklch(0.988 0.002 250), oklch(0.235 0.009 255));
+  --surface-2: light-dark(oklch(0.94 0.006 250), oklch(0.28 0.01 255));
+  --surface-3: light-dark(oklch(0.905 0.008 250), oklch(0.33 0.011 255));
+  --surface-inverse: light-dark(oklch(0.29 0.012 255), oklch(0.9 0.006 250));
+
+  /* Neutral text */
+  --fg: light-dark(oklch(0.25 0.012 255), oklch(0.94 0.005 250));
+  --fg-muted: light-dark(oklch(0.44 0.012 255), oklch(0.78 0.008 250));
+  --fg-subtle: light-dark(oklch(0.5 0.01 255), oklch(0.71 0.008 250));
+  --fg-inverse: light-dark(oklch(0.95 0.004 250), oklch(0.22 0.01 255));
+
+  /* Primary: gold. Use sparingly. */
+  /* Gold is light, so text ON it is dark (primary-fg), and gold used AS text or
+     an icon uses the deeper primary-ink so it stays readable on light surfaces. */
+  --primary: light-dark(oklch(0.78 0.14 85), oklch(0.8 0.13 85));
+  --primary-strong: light-dark(oklch(0.72 0.14 80), oklch(0.85 0.12 88));
+  --primary-fg: light-dark(oklch(0.25 0.04 75), oklch(0.2 0.03 75));
+  --primary-ink: light-dark(oklch(0.5 0.11 75), oklch(0.82 0.13 85));
+  --primary-soft: light-dark(oklch(0.95 0.045 90), oklch(0.31 0.05 85));
+  --primary-soft-fg: light-dark(oklch(0.45 0.1 75), oklch(0.86 0.1 88));
+
+  /* Semantic: meaning only */
+  --success: light-dark(oklch(0.62 0.13 155), oklch(0.72 0.14 155));
+  --success-soft: light-dark(oklch(0.945 0.03 155), oklch(0.255 0.03 160));
+  --success-fg: light-dark(oklch(0.45 0.1 155), oklch(0.88 0.11 155));
+
+  --warning: light-dark(oklch(0.66 0.16 45), oklch(0.74 0.15 50));
+  --warning-soft: light-dark(oklch(0.95 0.035 50), oklch(0.26 0.035 55));
+  --warning-fg: light-dark(oklch(0.5 0.14 40), oklch(0.88 0.09 60));
+
+  --danger: light-dark(oklch(0.6 0.16 25), oklch(0.7 0.16 25));
+  --danger-soft: light-dark(oklch(0.945 0.03 25), oklch(0.255 0.035 20));
+  --danger-fg: light-dark(oklch(0.48 0.14 25), oklch(0.88 0.07 20));
+
+  --info: light-dark(oklch(0.62 0.11 235), oklch(0.72 0.11 235));
+  --info-soft: light-dark(oklch(0.945 0.025 235), oklch(0.255 0.03 240));
+  --info-fg: light-dark(oklch(0.45 0.09 240), oklch(0.88 0.07 235));
+
+  /* Company logos sit on one light tile in both themes, so logos that ship with
+     their own white background (and ones that don't) all look the same. */
+  --logo-tile: light-dark(oklch(0.985 0.002 250), oklch(0.95 0.004 250));
+
+  /* Over photography (same in both themes) */
+  --on-media: oklch(0.97 0.004 250);
+  --media-scrim: oklch(0.2 0.01 255 / 0.62);
+  /* Chart series: one fixed order, never cycled. Light and dark steps are validated
+     (colour-blind separation and contrast) against surface-1 in each mode. */
+  --series-1: light-dark(#257de0, #338ced);
+  --series-2: light-dark(#f47230, #e76624);
+  --series-3: light-dark(#00b894, #00a888);
+  --series-4: light-dark(#f2a600, #d28e05);
+  --series-5: light-dark(#ee7fac, #e24d8b);
+  --series-6: light-dark(#008a17, #0aac23);
+  --series-7: light-dark(#6a4ce2, #9887ef);
+  --series-8: light-dark(#ec4647, #eb6263);
+  /* Behind drawers and modals. Much deeper in dark mode, so the panel (surface-1) stands clear of the dimmed page. */
+  --overlay: light-dark(oklch(0.25 0.01 255 / 0.45), oklch(0.06 0.005 255 / 0.78));
+  /* Solid end of the fade behind text at the bottom of a photo. */
+  --media-fade: oklch(0.15 0.01 255);
+  --media-text-shadow: 0 1px 12px oklch(0.15 0.01 255 / 0.45);
+
+  /* Utility */
+  --focus: var(--primary-ink);
+  --scrim: light-dark(oklch(0.27 0.012 255 / 0.4), oklch(0.12 0.01 255 / 0.6));
+
+  /* Motion (mirrored in src/shared/lib/motion.ts) */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 140ms;
+  --duration-base: 220ms;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+}

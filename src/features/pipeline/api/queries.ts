@@ -1,0 +1,113 @@
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { http } from '@/lib/api'
+import type { Application, Draft, DraftUpdate, NewApplication, Stage } from './types'
+
+export const pipelineKeys = {
+  all: ['applications'] as const,
+  list: () => [...pipelineKeys.all, 'list'] as const,
+  draft: (id: string) => [...pipelineKeys.all, 'draft', id] as const,
+}
+
+export const applicationsQuery = () =>
+  queryOptions({
+    queryKey: pipelineKeys.list(),
+    queryFn: ({ signal }) => http.get<Application[]>('/applications', { signal }),
+    meta: { persist: true },
+  })
+
+export const useApplications = () => useQuery(applicationsQuery())
+
+export function useMoveApplication() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: [...pipelineKeys.all, 'move'],
+    mutationFn: ({ id, stage, detail = null }: { id: string; stage: Stage; detail?: string | null }) => http.patch<Application>(`/applications/${id}`, { stage, detail }),
+    // Move the card straight away; roll back if the server refuses.
+    onMutate: async ({ id, stage, detail = null }) => {
+      await qc.cancelQueries({ queryKey: pipelineKeys.list() })
+      const before = qc.getQueryData<Application[]>(pipelineKeys.list())
+      qc.setQueryData<Application[]>(pipelineKeys.list(), (list) => list?.map((a) => (a.id === id ? { ...a, stage, detail } : a)))
+      return { before }
+    },
+    onError: (_e, _v, ctx) => qc.setQueryData(pipelineKeys.list(), ctx?.before),
+    onSuccess: (app) => qc.setQueryData<Application[]>(pipelineKeys.list(), (list) => list?.map((a) => (a.id === app.id ? app : a))),
+  })
+}
+
+export function useAddApplication() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: [...pipelineKeys.all, 'add'],
+    mutationFn: (input: NewApplication) => http.post<Application>('/applications', input),
+    onSuccess: (app) => qc.setQueryData<Application[]>(pipelineKeys.list(), (list) => [app, ...(list ?? [])]),
+  })
+}
+
+/** Remove an application. Optimistic; the removed record is returned so a toast can undo it. */
+export function useDeleteApplication() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: [...pipelineKeys.all, 'delete'],
+    mutationFn: (app: Application) => http.delete<void>(`/applications/${app.id}`).then(() => app),
+    onMutate: async (app) => {
+      await qc.cancelQueries({ queryKey: pipelineKeys.list() })
+      const before = qc.getQueryData<Application[]>(pipelineKeys.list())
+      qc.setQueryData<Application[]>(pipelineKeys.list(), (list) => list?.filter((a) => a.id !== app.id))
+      return { before }
+    },
+    onError: (_e, _v, ctx) => qc.setQueryData(pipelineKeys.list(), ctx?.before),
+  })
+}
+
+/** Put a deleted application back (undo). */
+export function useRestoreApplication() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: [...pipelineKeys.all, 'restore'],
+    mutationFn: (app: Application) => http.post<Application>('/applications', app),
+    onSuccess: (app) => qc.setQueryData<Application[]>(pipelineKeys.list(), (list) => [app, ...(list ?? []).filter((a) => a.id !== app.id)]),
+  })
+}
+
+/** Settings → Data: clear closed applications, or all of them. */
+export function useClearApplications() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: [...pipelineKeys.all, 'clear'],
+    mutationFn: (onlyClosed: boolean) =>
+      http.delete<void>('/applications', {
+        query: { stage: onlyClosed ? 'closed' : undefined },
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: pipelineKeys.all }),
+  })
+}
+
+export const draftQuery = (id: string) => queryOptions({ queryKey: pipelineKeys.draft(id), queryFn: ({ signal }) => http.get<Draft>(`/applications/${id}/draft`, { signal }), staleTime: 0 })
+export const useDraft = (id: string | null) => useQuery({ ...draftQuery(id ?? ''), enabled: !!id })
+
+/** Save answers and chosen documents without sending ("Save for later"). */
+export function useSaveDraft() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: [...pipelineKeys.all, 'save-draft'],
+    mutationFn: ({ id, update }: { id: string; update: DraftUpdate }) => http.put<Draft>(`/applications/${id}/draft`, update),
+    onSuccess: (d) => {
+      qc.setQueryData(pipelineKeys.draft(d.applicationId), d)
+      void qc.invalidateQueries({ queryKey: pipelineKeys.list() })
+      void qc.invalidateQueries({ queryKey: ['home'] })
+    },
+  })
+}
+
+/** Save and send. The API checks every required answer and document is there (422 otherwise). */
+export function useSendDraft() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: [...pipelineKeys.all, 'send-draft'],
+    mutationFn: ({ id, update }: { id: string; update: DraftUpdate }) => http.post<Application>(`/applications/${id}/send`, update),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: pipelineKeys.all })
+      void qc.invalidateQueries({ queryKey: ['home'] })
+    },
+  })
+}

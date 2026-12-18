@@ -1,0 +1,294 @@
+import { BookmarkSimple, Briefcase, CircleNotch, MagnifyingGlass, Sparkle, SquaresFour, Warning, X } from '@phosphor-icons/react'
+import { motion } from 'motion/react'
+import { useState } from 'react'
+import { useTab } from '@/shared/hooks/use-tab'
+import { useDebouncedValue } from '@/shared/hooks/use-debounced-value'
+import { useOnVisible } from '@/shared/hooks/use-on-visible'
+import { Button, Chip, EmptyState, Input, Segmented, Skeleton } from '@/shared/ui'
+import { cn } from '@/shared/lib/cn'
+import { stagger } from '@/shared/lib/motion'
+import { useJobs } from '../api/queries'
+import { EMPTY_SEARCH, type Job, type JobSearch, type JobsFilter } from '../api/types'
+import { FilterDrawer } from '../components/filter-drawer'
+import { activeFilterCount } from '../model/search'
+import { fitOf } from '../model/fit'
+import { JobCard } from '../components/job-card'
+import { JobDetailDrawer } from '../components/job-detail-drawer'
+
+const EMPTY: Record<JobsFilter, string> = {
+  all: 'The agent is still searching. Matches appear here as they are found.',
+  new: "You're all caught up.",
+  saved: 'Save a job to keep it here.',
+  flagged: 'No suspicious jobs found.',
+}
+
+export function JobsPage() {
+  const [filter, setFilter] = useTab<JobsFilter>(['all', 'new', 'saved', 'flagged'], 'all')
+  const [q, setQ] = useState('')
+  const [filters, setFilters] = useState<JobSearch>(EMPTY_SEARCH)
+  // Typing waits 300 ms before searching, so each keystroke doesn't hit the API.
+  const search = { ...filters, q: useDebouncedValue(q, 300) }
+  const { data, isPending, isError, error, isPlaceholderData, hasNextPage, fetchNextPage, isFetchingNextPage } = useJobs(filter, search)
+  // A shared link (/jobs?job=…) opens that job's details straight away.
+  const [openId, setOpenId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('job'))
+  const items = data?.pages.flatMap((p) => p.items) ?? []
+  const searching = q.trim() !== '' || activeFilterCount(filters) > 0
+  // Counts come from the first page; the server counts the whole result set.
+  const count = (f: JobsFilter) => data?.pages[0]?.counts[f]
+  const sentinel = useOnVisible<HTMLDivElement>(() => void fetchNextPage(), {
+    enabled: !!hasNextPage && !isFetchingNextPage,
+  })
+
+  return (
+    <div className="space-y-8">
+      <header className="page-header flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-fg">Jobs</h1>
+          <p className="text-[0.9375rem] text-fg-muted">Best fits first. Open a job to see the full posting and the company.</p>
+        </div>
+        <Segmented
+          label="Filter jobs"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            {
+              value: 'all',
+              label: 'All',
+              icon: <SquaresFour />,
+              count: count('all'),
+            },
+            {
+              value: 'new',
+              label: 'New',
+              icon: <Sparkle />,
+              count: count('new'),
+            },
+            {
+              value: 'saved',
+              label: 'Saved',
+              icon: <BookmarkSimple />,
+              count: count('saved'),
+            },
+            {
+              value: 'flagged',
+              label: 'Flagged',
+              icon: <Warning />,
+              count: count('flagged'),
+            },
+          ]}
+        />
+      </header>
+
+      <div className="space-y-3">
+        <div className="flex gap-3">
+          <div className="min-w-0 flex-1">
+            <Input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search by role, company, skill or place"
+              aria-label="Search jobs"
+              leading={<MagnifyingGlass className="size-4.5" />}
+              trailing={
+                q && (
+                  <button type="button" aria-label="Clear search" onClick={() => setQ('')} className="pointer-events-auto grid size-6 place-items-center rounded-sm hover:bg-surface-3 hover:text-fg">
+                    <X weight="bold" className="size-3.5" />
+                  </button>
+                )
+              }
+              className="h-11"
+            />
+          </div>
+          <FilterDrawer value={filters} onApply={setFilters} />
+        </div>
+        <ActiveFilters value={filters} onChange={setFilters} />
+      </div>
+
+      {isPending ? (
+        <div className="grid gap-4">
+          {Array.from({ length: 3 }, (_, i) => (
+            <Skeleton key={i} className="h-44 rounded-xl" />
+          ))}
+        </div>
+      ) : isError ? (
+        <p className="rounded-md bg-danger-soft p-4 text-sm text-danger-fg">{error.message}</p>
+      ) : items.length === 0 ? (
+        <EmptyState
+          icon={searching ? <MagnifyingGlass /> : <Briefcase />}
+          title={searching ? 'No jobs match' : 'No jobs here'}
+          body={searching ? 'Try fewer filters or a different word.' : EMPTY[filter]}
+          action={
+            searching && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setQ('')
+                  setFilters(EMPTY_SEARCH)
+                }}
+              >
+                Clear search and filters
+              </Button>
+            )
+          }
+        />
+      ) : (
+        <div key={filter} className={cn('space-y-10 transition-opacity', isPlaceholderData && 'opacity-60')}>
+          {groupJobs(items).map((g) => (
+            <section key={g.id} aria-labelledby={`group-${g.id}`} className="space-y-4">
+              <div className="space-y-0.5">
+                <h2 id={`group-${g.id}`} className="flex items-center gap-2 text-base font-semibold text-fg">
+                  {g.title}
+                </h2>
+                <p className="text-sm text-fg-muted">{g.body}</p>
+              </div>
+              <motion.div variants={stagger(0.04)} initial="initial" animate="animate" className="grid gap-4">
+                {g.jobs.map((job) => (
+                  <JobCard key={job.id} job={job} onOpen={setOpenId} />
+                ))}
+              </motion.div>
+            </section>
+          ))}
+
+          {/* Infinite scroll: reaching this loads the next page. */}
+          <div ref={sentinel} aria-live="polite" className="flex justify-center py-4 text-sm text-fg-muted">
+            {isFetchingNextPage ? (
+              <span className="flex items-center gap-2">
+                <CircleNotch className="size-4 animate-spin" /> Loading more jobs…
+              </span>
+            ) : hasNextPage ? (
+              <Button variant="ghost" size="sm" onClick={() => void fetchNextPage()}>
+                Load more
+              </Button>
+            ) : (
+              items.length > 10 && <span>That's every job for now.</span>
+            )}
+          </div>
+        </div>
+      )}
+
+      <JobDetailDrawer id={openId} onClose={() => setOpenId(null)} />
+    </div>
+  )
+}
+
+/** Sections in reading order; empty ones are left out. */
+function groupJobs(jobs: Job[]) {
+  const groups = [
+    {
+      id: 'great',
+      title: 'Great fits',
+      body: 'Apply to these first.',
+      jobs: [] as Job[],
+    },
+    {
+      id: 'good',
+      title: 'Good fits',
+      body: 'Worth applying; a skill or two may be missing.',
+      jobs: [] as Job[],
+    },
+    {
+      id: 'other',
+      title: 'Worth a look',
+      body: 'Partial matches. Check before applying.',
+      jobs: [] as Job[],
+    },
+    {
+      id: 'flagged',
+      title: 'Possible scams',
+      body: 'The agent will not apply to these.',
+      jobs: [] as Job[],
+    },
+  ]
+  for (const j of jobs) {
+    const label = fitOf(j.score).label
+    const g = j.flags.length ? groups[3] : label === 'Great fit' ? groups[0] : label === 'Good fit' ? groups[1] : groups[2]
+    g!.jobs.push(j)
+  }
+  return groups.filter((g) => g.jobs.length)
+}
+
+const MODE_LABEL = {
+  remote: 'Remote',
+  hybrid: 'Hybrid',
+  onsite: 'On-site',
+} as const
+const CHANNEL_LABEL = {
+  email: 'Email',
+  form: 'Web form',
+  ats: 'ATS form',
+} as const
+const FIT_LABEL: Record<number, string> = {
+  55: 'Partial fit or better',
+  70: 'Good fit or better',
+  85: 'Great fits only',
+}
+const POSTED_LABEL = {
+  '1d': 'Last 24 hours',
+  '7d': 'Last 7 days',
+  '30d': 'Last 30 days',
+} as const
+
+/** Applied filters as removable chips under the search bar. */
+function ActiveFilters({ value: v, onChange }: { value: JobSearch; onChange: (s: JobSearch) => void }) {
+  const chips: { key: string; label: string; remove: () => void }[] = [
+    ...v.workModes.map((m) => ({
+      key: `m-${m}`,
+      label: MODE_LABEL[m],
+      remove: () => onChange({ ...v, workModes: v.workModes.filter((x) => x !== m) }),
+    })),
+    ...v.channels.map((c) => ({
+      key: `c-${c}`,
+      label: CHANNEL_LABEL[c],
+      remove: () => onChange({ ...v, channels: v.channels.filter((x) => x !== c) }),
+    })),
+    ...(v.minScore
+      ? [
+          {
+            key: 'fit',
+            label: FIT_LABEL[v.minScore] ?? 'Fit',
+            remove: () => onChange({ ...v, minScore: 0 }),
+          },
+        ]
+      : []),
+    ...(v.posted !== 'any'
+      ? [
+          {
+            key: 'posted',
+            label: POSTED_LABEL[v.posted],
+            remove: () => onChange({ ...v, posted: 'any' }),
+          },
+        ]
+      : []),
+    ...(v.salaryListed
+      ? [
+          {
+            key: 'salary',
+            label: 'Salary listed',
+            remove: () => onChange({ ...v, salaryListed: false }),
+          },
+        ]
+      : []),
+    ...(v.closingSoon
+      ? [
+          {
+            key: 'closing',
+            label: 'Closes within a week',
+            remove: () => onChange({ ...v, closingSoon: false }),
+          },
+        ]
+      : []),
+  ]
+  if (!chips.length) return null
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {chips.map((c) => (
+        <Chip key={c.key} onRemove={c.remove}>
+          {c.label}
+        </Chip>
+      ))}
+      <button type="button" onClick={() => onChange({ ...EMPTY_SEARCH, q: v.q })} className="px-1 text-sm font-medium text-fg-muted hover:text-fg hover:underline">
+        Clear all
+      </button>
+    </div>
+  )
+}

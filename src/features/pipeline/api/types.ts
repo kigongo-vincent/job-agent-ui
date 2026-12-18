@@ -1,0 +1,62 @@
+import type { DocKind } from '@/features/profile'
+
+/**
+ * Board columns. Each groups several statuses of the full SRS lifecycle (FR-TRK-1):
+ * responded = acknowledged, screening or assessment; closed = rejected, withdrawn, ghosted or declined.
+ */
+export const STAGES = ['draft', 'submitted', 'responded', 'interview', 'offer', 'closed'] as const
+export type Stage = (typeof STAGES)[number]
+
+export type StatusSource = 'user' | 'inbox_ai' | 'system'
+
+export type Application = {
+  id: string
+  title: string
+  company: string
+  /** Company logo URL; null shows initials. */
+  companyLogo: string | null
+  stage: Stage
+  /** Finer status shown on the card, e.g. "Assessment" or "Ghosted". */
+  detail: string | null
+  channel: 'email' | 'form' | 'ats' | 'manual'
+  /** Things still needed before a draft can be sent (answers + documents); only for drafts. */
+  missing: number
+  /** Short summary of what's missing, e.g. "2 questions · Transcript, National ID". */
+  needs?: string | null
+  updatedAt: string
+  updatedBy: StatusSource
+}
+
+/** POST /applications: an application made outside the agent (FR-TRK-4). */
+export type NewApplication = { title: string; company: string; stage: Stage }
+
+/** A question on the employer's form or email that the agent couldn't answer from your profile. */
+export type DraftQuestion = {
+  id: string
+  label: string
+  hint?: string
+  kind: 'text' | 'long' | 'choice'
+  options?: string[]
+  required: boolean
+  answer: string
+}
+
+/** A document the job asks for. `docId` points at a file in your documents, or null if missing. */
+export type DraftDocument = { id: string; kind: DocKind; label: string; required: boolean; docId: string | null }
+
+/** GET /applications/:id/draft: everything still needed before the agent can send. */
+export type Draft = {
+  applicationId: string
+  /** One line on why the agent stopped, e.g. "The form asks for a transcript you haven't added." */
+  reason: string
+  channel: Application['channel']
+  /** Email applications only. */
+  to: string | null
+  subject: string | null
+  message: string | null
+  questions: DraftQuestion[]
+  documents: DraftDocument[]
+}
+
+/** PUT /applications/:id/draft */
+export type DraftUpdate = { answers: Record<string, string>; documents: Record<string, string | null>; message: string | null }

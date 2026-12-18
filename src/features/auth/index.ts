@@ -1,0 +1,12 @@
+// Public API of the auth feature. Other features and the app import ONLY from here.
+export type { Session, User, GoogleGrants } from './api/types'
+export { authKeys } from './api/keys'
+export { sessionQuery, useSession, useSignIn, useSignOut } from './api/session'
+export { registerAuthInterceptors } from './interceptors'
+export { SignInPage } from './pages/sign-in-page'
+export { SignUpPage } from './pages/sign-up-page'
+export { CheckEmailPage } from './pages/check-email-page'
+export { ActivatePage } from './pages/activate-page'
+export { ForgotPasswordPage } from './pages/forgot-password-page'
+export { ResetPasswordPage } from './pages/reset-password-page'
+export { AuthCallbackPage } from './pages/auth-callback-page'
