@@ -194,3 +194,15 @@ export type CrawlerChange = {
   extraTitles?: string[]
   sources?: Record<string, { enabled: boolean; everyHours: number }>
 }
+
+export type AIFeatureState = { key: string; label: string; detail: string; enabled: boolean; calls: number; spentMicros: number }
+
+export type AIState = {
+  settings: { enabled: boolean; defaultCapCents: number; budgetCents: number; features: AIFeatureState[] }
+  month: { spentMicros: number; calls: number; inputTokens: number; outputTokens: number; since: string }
+  days: { date: string; spentMicros: number; calls: number }[]
+  users: { id: number; name: string; email: string; capCents: number; customCap: boolean; spentMicros: number; calls: number; lastUsedAt: string | null }[]
+  calls: { id: string; userName: string | null; feature: string; model: string; inputTokens: number; outputTokens: number; costMicros: number; createdAt: string }[]
+}
+
+export type AIChange = { enabled?: boolean; defaultCapCents?: number; budgetCents?: number; features?: Record<string, boolean> }

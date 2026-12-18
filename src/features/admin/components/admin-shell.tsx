@@ -1,4 +1,4 @@
-import { Briefcase, Buildings, ChartPieSlice, ChatCircleText, Columns, HardDrives, ShieldCheck, SignOut, Users, Robot } from '@phosphor-icons/react'
+import { Briefcase, Buildings, ChartPieSlice, ChatCircleText, Columns, HardDrives, ShieldCheck, SignOut, Users, Robot, Sparkle } from '@phosphor-icons/react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { useSession, useSignOut } from '@/features/auth'
@@ -13,6 +13,7 @@ const ADMIN_NAV = [
   { to: '/admin/companies', label: 'Companies', icon: Buildings },
   { to: '/admin/applications', label: 'Applications', icon: Columns },
   { to: '/admin/crawler', label: 'Crawler', icon: Robot },
+  { to: '/admin/ai', label: 'AI', icon: Sparkle },
   { to: '/admin/feedback', label: 'Feedback', icon: ChatCircleText },
   { to: '/admin/system', label: 'System', icon: HardDrives },
 ] as const

@@ -9,6 +9,8 @@ import type {
   AdminUser,
   AdminUserDetail,
   ApplicationFilters,
+  AIChange,
+  AIState,
   CompanyInput,
   CrawlerChange,
   CrawlerState,
@@ -39,6 +41,7 @@ export const adminKeys = {
   feedback: () => [...adminKeys.all, 'feedback'] as const,
   feedbackList: (f: SearchFilters) => [...adminKeys.feedback(), f] as const,
   crawler: () => [...adminKeys.all, 'crawler'] as const,
+  ai: () => [...adminKeys.all, 'ai'] as const,
   crawlRun: (id: string) => [...adminKeys.crawler(), 'run', id] as const,
 }
 
@@ -119,3 +122,17 @@ function useCrawlerMutation<V, R>(fn: (v: V) => Promise<R>) {
 export const useUpdateCrawler = () => useCrawlerMutation((change: CrawlerChange) => http.patch<CrawlerState>('/admin/crawler', change))
 export const useStartCrawl = () => useCrawlerMutation((source: string) => http.post<CrawlRunSummary[]>('/admin/crawler/runs', { source }))
 export const useStopCrawl = () => useCrawlerMutation((id: string) => http.delete<CrawlRun>(`/admin/crawler/runs/${id}`))
+
+export const aiQuery = () => queryOptions({ queryKey: adminKeys.ai(), queryFn: ({ signal }) => http.get<AIState>('/admin/ai', { signal }), refetchInterval: 30_000 })
+export const useAI = () => useQuery(aiQuery())
+export const useUpdateAI = () => {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: (change: AIChange) => http.patch<AIState>('/admin/ai', change), onSuccess: (state) => qc.setQueryData(adminKeys.ai(), state) })
+}
+export const useSetAICap = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, capCents }: { id: number; capCents: number | null }) => http.patch<{ capCents: number | null }>(`/admin/ai/users/${id}`, { capCents }),
+    onSettled: () => qc.invalidateQueries({ queryKey: adminKeys.ai() }),
+  })
+}

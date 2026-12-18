@@ -206,6 +206,7 @@ const adminCompaniesRoute = createRoute({ getParentRoute: () => adminRoute, path
 const adminApplicationsRoute = createRoute({ getParentRoute: () => adminRoute, path: '/applications', component: lazyRouteComponent(adminPages, 'ApplicationsPage') })
 const adminFeedbackRoute = createRoute({ getParentRoute: () => adminRoute, path: '/feedback', component: lazyRouteComponent(adminPages, 'FeedbackPage') })
 const adminCrawlerRoute = createRoute({ getParentRoute: () => adminRoute, path: '/crawler', component: lazyRouteComponent(adminPages, 'CrawlerPage') })
+const adminAIRoute = createRoute({ getParentRoute: () => adminRoute, path: '/ai', component: lazyRouteComponent(adminPages, 'AIPage') })
 const adminSystemRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: '/system',
@@ -224,7 +225,7 @@ const routeTree = rootRoute.addChildren([
   authedRoute.addChildren([
     onboardingRoute,
     appRoute.addChildren([homeRoute, jobsRoute, pipelineRoute, prepRoute, insightsRoute, profileRoute, settingsRoute]),
-    adminRoute.addChildren([adminOverviewRoute, adminUsersRoute, adminJobsRoute, adminCompaniesRoute, adminApplicationsRoute, adminFeedbackRoute, adminCrawlerRoute, adminSystemRoute]),
+    adminRoute.addChildren([adminOverviewRoute, adminUsersRoute, adminJobsRoute, adminCompaniesRoute, adminApplicationsRoute, adminFeedbackRoute, adminCrawlerRoute, adminAIRoute, adminSystemRoute]),
   ]),
 ])
 

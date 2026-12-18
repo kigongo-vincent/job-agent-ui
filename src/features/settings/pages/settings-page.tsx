@@ -33,8 +33,8 @@ import { toast } from '@/shared/lib/toast'
 import { http } from '@/lib/api'
 import { cn } from '@/shared/lib/cn'
 import { fadeUp, stagger } from '@/shared/lib/motion'
-import { settingsKeys, useConnectGoogle, useDeleteAccount, usePreviewSettings, useRevokeGoogle, useSaveSettings, useSendTestEmail, useSendTestInvite, useSettings } from '../api/queries'
-import { dateTime } from '@/shared/lib/format'
+import { settingsKeys, useConnectGoogle, useDeleteAccount, usePreviewSettings, useRevokeGoogle, useSaveSettings, useSendTestEmail, useSendTestInvite, useSettings, useAIUsage } from '../api/queries'
+import { dateTime, shortDate } from '@/shared/lib/format'
 import type { NotificationPrefs, Settings } from '../api/types'
 
 type SettingsTab = 'agent' | 'notifications' | 'connections' | 'account'
@@ -298,10 +298,40 @@ export function SettingsPage() {
         </Block>
       )}
 
-      {tab === 'connections' && <Connections />}
+      {tab === 'connections' && (
+        <>
+          <Connections />
+          <AIAllowance />
+        </>
+      )}
 
       {tab === 'account' && <DataAndAccount />}
     </motion.div>
+  )
+}
+
+function AIAllowance() {
+  const { data } = useAIUsage()
+  if (!data) return null
+  const off = !data.enabled || data.capCents === 0
+  const share = data.capCents > 0 ? Math.min(1, data.spentCents / data.capCents) : 1
+  const money = (c: number) => `$${(c / 100).toFixed(2)}`
+
+  return (
+    <Block title="AI allowance" sub={off ? 'AI features are off for your account. Ask the admin to turn them on.' : `Resets ${shortDate(data.resetsAt)}. Reading your CV and other AI help come out of it.`}>
+      {!off && (
+        <div className="space-y-2">
+          <div className="flex items-baseline justify-between text-sm">
+            <span className="font-medium text-fg">{money(data.spentCents)} used</span>
+            <span className="text-fg-muted">of {money(data.capCents)} this month</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-surface-3">
+            <div className={cn('h-full rounded-full', share >= 1 ? 'bg-warning' : 'bg-primary')} style={{ width: `${share * 100}%` }} />
+          </div>
+          {share >= 1 && <p className="text-sm text-warning-fg">You've used it all. AI help pauses until it resets; everything else keeps working.</p>}
+        </div>
+      )}
+    </Block>
   )
 }
 

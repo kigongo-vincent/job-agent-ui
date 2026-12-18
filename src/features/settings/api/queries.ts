@@ -6,6 +6,7 @@ import type { Settings } from './types'
 export const settingsKeys = {
   all: ['settings'] as const,
   current: () => [...settingsKeys.all, 'current'] as const,
+  ai: () => [...settingsKeys.all, 'ai'] as const,
 }
 
 export const settingsQuery = () =>
@@ -90,3 +91,6 @@ export const useSendTestEmail = () =>
 /** Puts a 30-minute test event on the user's calendar and emails the invites. */
 export const useSendTestInvite = () =>
   useMutation({ mutationFn: (invite?: string) => http.post<{ link: string; startsAt: string; attendees: string[] }>('/integrations/google/test-event', invite ? { invite } : {}) })
+
+export type AIUsage = { enabled: boolean; capCents: number; spentCents: number; resetsAt: string }
+export const useAIUsage = () => useQuery({ queryKey: settingsKeys.ai(), queryFn: ({ signal }) => http.get<AIUsage>('/ai/usage', { signal }) })
