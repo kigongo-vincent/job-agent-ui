@@ -197,12 +197,51 @@ export type CrawlerChange = {
 
 export type AIFeatureState = { key: string; label: string; detail: string; enabled: boolean; calls: number; spentMicros: number }
 
+export type AIProviderName = 'anthropic' | 'openai'
+
+export type AIProvider = {
+  name: AIProviderName
+  baseUrl: string
+  model: string
+  /** US dollars per million tokens; only used for OpenAI-compatible links. */
+  priceInput: number
+  priceOutput: number
+  keyHint: string
+  /** Where the key comes from: saved here, the server's .env, or nowhere. */
+  keySource: '' | 'app' | 'env'
+  ready: boolean
+}
+
 export type AIState = {
-  settings: { enabled: boolean; defaultCapCents: number; budgetCents: number; features: AIFeatureState[] }
+  settings: { provider: AIProvider; enabled: boolean; defaultCapCents: number; budgetCents: number; features: AIFeatureState[] }
   month: { spentMicros: number; calls: number; inputTokens: number; outputTokens: number; since: string }
   days: { date: string; spentMicros: number; calls: number }[]
   users: { id: number; name: string; email: string; capCents: number; customCap: boolean; spentMicros: number; calls: number; lastUsedAt: string | null }[]
   calls: { id: string; userName: string | null; feature: string; model: string; inputTokens: number; outputTokens: number; costMicros: number; createdAt: string }[]
 }
 
-export type AIChange = { enabled?: boolean; defaultCapCents?: number; budgetCents?: number; features?: Record<string, boolean> }
+export type AIChange = {
+  provider?: AIProviderName
+  baseUrl?: string
+  model?: string
+  priceInput?: number
+  priceOutput?: number
+  apiKey?: string
+  enabled?: boolean
+  defaultCapCents?: number
+  budgetCents?: number
+  features?: Record<string, boolean>
+}
+
+export type AITestResult = { ok: boolean; model: string; latencyMs: number; error?: string }
+
+export type SecretState = {
+  name: string
+  label: string
+  detail: string
+  source: '' | 'app' | 'env'
+  /** The last characters only; the value itself never leaves the server. */
+  hint: string
+  custom: boolean
+  updatedAt: string | null
+}

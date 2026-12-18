@@ -11,6 +11,7 @@ import type {
   ApplicationFilters,
   AIChange,
   AIState,
+  AITestResult,
   CompanyInput,
   CrawlerChange,
   CrawlerState,
@@ -20,6 +21,7 @@ import type {
   JobInput,
   Page,
   SearchFilters,
+  SecretState,
   SystemStatus,
   UserChange,
   UserFilters,
@@ -42,6 +44,7 @@ export const adminKeys = {
   feedbackList: (f: SearchFilters) => [...adminKeys.feedback(), f] as const,
   crawler: () => [...adminKeys.all, 'crawler'] as const,
   ai: () => [...adminKeys.all, 'ai'] as const,
+  secrets: () => [...adminKeys.all, 'secrets'] as const,
   crawlRun: (id: string) => [...adminKeys.crawler(), 'run', id] as const,
 }
 
@@ -129,6 +132,26 @@ export const useUpdateAI = () => {
   const qc = useQueryClient()
   return useMutation({ mutationFn: (change: AIChange) => http.patch<AIState>('/admin/ai', change), onSuccess: (state) => qc.setQueryData(adminKeys.ai(), state) })
 }
+export const useTestAI = () => {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: () => http.post<AITestResult>('/admin/ai/test'), onSettled: () => qc.invalidateQueries({ queryKey: adminKeys.ai() }) })
+}
+
+export const secretsQuery = () => queryOptions({ queryKey: adminKeys.secrets(), queryFn: ({ signal }) => http.get<SecretState[]>('/admin/secrets', { signal }) })
+export const useSecrets = () => useQuery(secretsQuery())
+const useSecretMutation = <V,>(fn: (v: V) => Promise<SecretState[]>) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (list) => {
+      qc.setQueryData(adminKeys.secrets(), list)
+      qc.invalidateQueries({ queryKey: adminKeys.ai() })
+    },
+  })
+}
+export const useSaveSecret = () => useSecretMutation(({ name, value }: { name: string; value: string }) => http.put<SecretState[]>(`/admin/secrets/${encodeURIComponent(name)}`, { value }))
+export const useForgetSecret = () => useSecretMutation((name: string) => http.delete<SecretState[]>(`/admin/secrets/${encodeURIComponent(name)}`))
+
 export const useSetAICap = () => {
   const qc = useQueryClient()
   return useMutation({

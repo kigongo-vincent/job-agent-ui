@@ -6,6 +6,7 @@ import { relativeTime, shortDate } from '@/shared/lib/format'
 import { toast } from '@/shared/lib/toast'
 import { useAI, useSetAICap, useUpdateAI } from '../api/queries'
 import type { AIState } from '../api/types'
+import { AIProviderPanel } from '../components/ai-provider-panel'
 import { EmptyRow, PageHeader, Panel, Row, Select, StatTile, Table } from '../components/kit'
 import { count } from '../model/labels'
 
@@ -24,7 +25,7 @@ export function AIPage() {
     <div className="space-y-6">
       <PageHeader
         title="AI"
-        sub={data ? `What Claude has cost since ${shortDate(data.month.since)}. Allowances reset on the 1st.` : 'Claude usage and limits.'}
+        sub={data ? `What AI has cost since ${shortDate(data.month.since)}. Allowances reset on the 1st.` : 'AI provider, usage and limits.'}
         actions={
           data && (
             <label className="flex items-center gap-3 rounded-md bg-surface-2 px-3.5 py-2 text-sm font-medium text-fg">
@@ -55,6 +56,8 @@ export function AIPage() {
               hint={`of ${data.users.length} people`}
             />
           </div>
+
+          <AIProviderPanel key={JSON.stringify(data.settings.provider)} provider={data.settings.provider} />
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Limits key={`${data.settings.defaultCapCents}-${data.settings.budgetCents}`} state={data} saving={update.isPending} onSave={(c) => save(c, 'Limits saved')} />
