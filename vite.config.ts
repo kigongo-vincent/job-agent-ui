@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       VitePWA({
-        // Registered manually in src/app/pwa.ts so it never fights MSW's worker.
+        // Registered manually in src/app/pwa.ts, in production builds only.
         injectRegister: false,
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'images/*.jpg'],
@@ -31,7 +31,6 @@ export default defineConfig(({ mode }) => {
         workbox: {
           navigateFallback: '/index.html',
           // Never precache dev-only code (MSW) into users' devices.
-          globIgnores: ['**/mockServiceWorker.js', '**/browser-*.js'],
           // API data is cached by React Query (IndexedDB), not by the SW.
           navigateFallbackDenylist: [/^\/api\//],
         },

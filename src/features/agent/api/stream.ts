@@ -21,7 +21,6 @@ const REFRESH: Record<AgentActivity['kind'], string[][]> = {
 export function useAgentStream() {
   const qc = useQueryClient()
   useEffect(() => {
-    if (env.mockApi) return
     const source = new EventSource(`${env.apiBase}/agent/stream`, { withCredentials: true })
     source.addEventListener('snapshot', (e) => {
       const list = JSON.parse((e as MessageEvent<string>).data) as AgentActivity[]

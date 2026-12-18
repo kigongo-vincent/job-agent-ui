@@ -4,7 +4,7 @@ React 19 + TypeScript PWA. Vite, Tailwind v4, TanStack Router + Query, Radix pri
 
 ```bash
 pnpm install
-pnpm dev        # http://localhost:5173, mock API by default
+pnpm dev        # http://localhost:5173, proxies /api to the Go API on :8080
 pnpm build      # typecheck + production build + service worker
 pnpm lint       # includes the design-system guardrails
 ```
@@ -16,12 +16,8 @@ All config goes through `src/config/env.ts`, which validates it at boot (zod). S
 | Var | Purpose |
 |---|---|
 | `VITE_API_URL` | Go/Fiber API origin. Requests go to `${VITE_API_URL}/api/v1/...` with cookies. |
-| `VITE_API_MOCK` | `true` = MSW intercepts every request in the browser (`src/mocks`). Same URLs, same hooks; flip to `false` to hit the real API. |
-| `VITE_MOCK_LATENCY_MS` | Artificial latency for mocks. |
 | `VITE_AUTH_GOOGLE_PATH` | API path that starts Google OAuth. |
 | `VITE_APP_NAME` | Product name (used in UI and PWA manifest). |
-
-To reset mock data, run `window.__mockReset()` in the console.
 
 ## Structure (feature-based)
 
@@ -39,7 +35,6 @@ src/
     pages/        route components
     index.ts      public data API (types, queries)
     pages.ts      public route components (lazy-loaded by the router)
-  mocks/          MSW handlers + in-browser fake DB
 ```
 
 Rules (enforced by ESLint):
@@ -68,7 +63,6 @@ Rules (enforced by ESLint):
 | GET | `/auth/session` | `Session` or 401 |
 | POST | `/auth/logout` | 204 |
 | GET | `{VITE_AUTH_GOOGLE_PATH}?redirect_uri=` | redirect to Google, then back to `/auth/callback` |
-| POST | `/auth/dev-login` | `Session` (mock only) |
 | GET | `/onboarding` | `OnboardingState` |
 | PATCH | `/onboarding` `{ step }` | `OnboardingState` |
 | POST | `/onboarding/cv` (multipart `file`) | `OnboardingState` with parsed `profile` |

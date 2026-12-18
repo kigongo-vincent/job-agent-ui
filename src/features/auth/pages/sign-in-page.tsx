@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { EnvelopeSimple, Flask } from '@phosphor-icons/react'
+import { EnvelopeSimple } from '@phosphor-icons/react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -25,15 +25,12 @@ const GOOGLE_ISSUES: Record<string, string> = {
   denied: 'Google sign-in was cancelled. Try again, or use your email and password.',
 }
 
-/** Shown in mock mode only; matches the account the fake backend seeds. */
-const DEMO = { email: 'you@example.com', password: 'njia-demo-2026' }
-
 export function SignInPage() {
   const navigate = useNavigate()
   const google = useSignIn()
   const signIn = useEmailSignIn()
   const resend = useResendActivation()
-  const { register, handleSubmit, setValue, getValues, formState } = useForm<Form>({ resolver: zodResolver(schema), defaultValues: { email: '', password: '' } })
+  const { register, handleSubmit, getValues, formState } = useForm<Form>({ resolver: zodResolver(schema), defaultValues: { email: '', password: '' } })
   const e = formState.errors
   const err = signIn.error
   const notActivated = isApiError(err) && err.code === 'not_activated'
@@ -100,24 +97,6 @@ export function SignInPage() {
         </Button>
       </form>
 
-      {env.mockApi && (
-        <div className="flex items-center gap-3 rounded-lg bg-surface-1 px-3.5 py-2.5 text-xs text-fg-muted ring-1 ring-surface-3">
-          <Flask className="size-4 shrink-0 text-fg-subtle" weight="regular" />
-          <span className="flex-1">
-            Demo account: <span className="font-medium text-fg">{DEMO.email}</span>
-          </span>
-          <button
-            type="button"
-            className="font-medium text-primary-ink hover:underline"
-            onClick={() => {
-              setValue('email', DEMO.email, { shouldValidate: true })
-              setValue('password', DEMO.password, { shouldValidate: true })
-            }}
-          >
-            Fill in
-          </button>
-        </div>
-      )}
     </AuthLayout>
   )
 }

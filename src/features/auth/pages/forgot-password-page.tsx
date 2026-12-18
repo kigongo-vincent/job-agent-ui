@@ -8,7 +8,6 @@ import { toast } from '@/shared/lib/toast'
 import { Button, Field, Input } from '@/shared/ui'
 import { useForgotPassword } from '../api/account'
 import { AuthLayout, FormNote } from '../components/auth-layout'
-import { MockInbox } from '../components/mock-inbox'
 import { useCooldown } from '../model/use-cooldown'
 import { authLink } from '../model/password'
 
@@ -50,7 +49,6 @@ export function ForgotPasswordPage() {
         }
         aside={back}
       >
-        <MockInbox email={sentTo} kind="reset" />
         <Button variant="secondary" size="lg" className="w-full" leading={<ArrowClockwise weight="regular" />} disabled={cooldown.active} loading={forgot.isPending} onClick={() => send(sentTo, true)}>
           {cooldown.active ? `Resend in ${cooldown.left}s` : 'Resend email'}
         </Button>

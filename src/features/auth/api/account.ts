@@ -1,5 +1,4 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { env } from '@/config/env'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { http } from '@/lib/api'
 import { authKeys } from './keys'
 import type { Session } from './types'
@@ -55,14 +54,3 @@ export const useResetPassword = () =>
   })
 
 export type MockEmail = { id: string; to: string; subject: string; kind: 'activate' | 'reset'; link: string; sentAt: number }
-
-/** MOCK ONLY: what the fake backend "sent" to this address. Disabled against the real API. */
-export const mockMailboxQuery = (email: string) =>
-  queryOptions({
-    queryKey: [...authKeys.all, 'mailbox', email],
-    queryFn: ({ signal }) => http.get<MockEmail[]>('/dev/mailbox', { query: { email }, signal, ignoreUnauthorized: true }),
-    enabled: env.mockApi && !!email,
-    staleTime: 0,
-  })
-
-export const useMockMailbox = (email: string) => useQuery(mockMailboxQuery(email))

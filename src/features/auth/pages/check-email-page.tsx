@@ -5,7 +5,6 @@ import { toast } from '@/shared/lib/toast'
 import { Button } from '@/shared/ui'
 import { useResendActivation } from '../api/account'
 import { AuthLayout, FormNote } from '../components/auth-layout'
-import { MockInbox } from '../components/mock-inbox'
 import { useCooldown } from '../model/use-cooldown'
 import { authLink } from '../model/password'
 
@@ -43,7 +42,6 @@ export function CheckEmailPage({ email }: { email: string }) {
         </>
       }
     >
-      {email && <MockInbox email={email} kind="activate" />}
 
       <FormNote tone="info">Can’t see it? Check your spam or promotions folder, or send a new link.</FormNote>
 

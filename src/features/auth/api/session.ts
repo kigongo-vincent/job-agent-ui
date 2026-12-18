@@ -27,20 +27,17 @@ export const sessionQuery = () =>
 export const useSession = () => useQuery(sessionQuery())
 
 /**
- * Start Google sign-in. Real API: full-page redirect to the Go OAuth flow, which
- * returns to /auth/callback. Mock mode: a dev endpoint signs in instantly.
+ * Start Google sign-in: a full-page redirect to the Go OAuth flow, which
+ * returns to /auth/callback.
  */
 export function useSignIn() {
   const qc = useQueryClient()
   return useMutation({
     mutationKey: [...authKeys.all, 'sign-in'],
     mutationFn: async () => {
-      if (!env.mockApi) {
-        const redirect = `${window.location.origin}/auth/callback`
-        window.location.assign(`${env.googleAuthUrl}?redirect_uri=${encodeURIComponent(redirect)}`)
-        return new Promise<Session>(() => {}) // the page navigates away
-      }
-      return http.post<Session>('/auth/dev-login')
+      const redirect = `${window.location.origin}/auth/callback`
+      window.location.assign(`${env.googleAuthUrl}?redirect_uri=${encodeURIComponent(redirect)}`)
+      return new Promise<Session>(() => {}) // the page navigates away
     },
     onSuccess: (session) => qc.setQueryData(authKeys.session(), session),
   })
