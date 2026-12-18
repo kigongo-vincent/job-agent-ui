@@ -1,6 +1,8 @@
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { http } from '@/lib/api'
 import type {
+  AIModelList,
+  AIProviderName,
   AdminApplication,
   AdminCompany,
   AdminFeedback,
@@ -44,6 +46,7 @@ export const adminKeys = {
   feedbackList: (f: SearchFilters) => [...adminKeys.feedback(), f] as const,
   crawler: () => [...adminKeys.all, 'crawler'] as const,
   ai: () => [...adminKeys.all, 'ai'] as const,
+  aiModels: (provider: string, baseUrl: string, keyTag: string) => [...adminKeys.ai(), 'models', provider, baseUrl, keyTag] as const,
   secrets: () => [...adminKeys.all, 'secrets'] as const,
   crawlRun: (id: string) => [...adminKeys.crawler(), 'run', id] as const,
 }
@@ -132,6 +135,19 @@ export const useUpdateAI = () => {
   const qc = useQueryClient()
   return useMutation({ mutationFn: (change: AIChange) => http.patch<AIState>('/admin/ai', change), onSuccess: (state) => qc.setQueryData(adminKeys.ai(), state) })
 }
+/**
+ * Models a provider link offers. The typed key goes in the request body only; the cache key
+ * carries a tag for it so a new key refetches without the key itself sitting in the cache.
+ */
+export const useAIModels = ({ provider, baseUrl, apiKey, enabled }: { provider: AIProviderName; baseUrl: string; apiKey: string; enabled: boolean }) =>
+  useQuery({
+    queryKey: adminKeys.aiModels(provider, baseUrl, apiKey ? `typed:${apiKey.length}:${apiKey.slice(-4)}` : 'saved'),
+    queryFn: ({ signal }) => http.post<AIModelList>('/admin/ai/models', { provider, baseUrl, ...(apiKey ? { apiKey } : {}) }, { signal }),
+    enabled,
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+
 export const useTestAI = () => {
   const qc = useQueryClient()
   return useMutation({ mutationFn: () => http.post<AITestResult>('/admin/ai/test'), onSettled: () => qc.invalidateQueries({ queryKey: adminKeys.ai() }) })

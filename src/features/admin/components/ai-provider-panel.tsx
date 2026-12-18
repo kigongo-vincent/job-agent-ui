@@ -1,9 +1,10 @@
 import { CheckCircle, Lightning, WarningCircle } from '@phosphor-icons/react'
 import { useState } from 'react'
-import { Badge, Button, Field, Input } from '@/shared/ui'
+import { Badge, Button, Combobox, Field, Input } from '@/shared/ui'
 import { cn } from '@/shared/lib/cn'
 import { toast } from '@/shared/lib/toast'
-import { useTestAI, useUpdateAI } from '../api/queries'
+import { useDebouncedValue } from '@/shared/hooks/use-debounced-value'
+import { useAIModels, useTestAI, useUpdateAI } from '../api/queries'
 import type { AIProvider, AIProviderName, AITestResult } from '../api/types'
 import { Panel } from './kit'
 
@@ -17,7 +18,9 @@ const PRESETS: { label: string; provider: AIProviderName; baseUrl: string; model
   { label: 'Custom link', provider: 'openai', baseUrl: '', model: '', priceInput: 0, priceOutput: 0 },
 ]
 
-const KEY_SOURCE = { app: 'Saved here', env: 'From the server .env', '': 'Not set' } as const
+const KEY_SOURCE = { app: 'Saved', env: 'From the server .env', '': 'Not set yet' } as const
+const DEFAULT_CLAUDE = 'claude-opus-5-5'
+const LINK_RE = /^https?:\/\/\S+$/
 
 export function AIProviderPanel({ provider }: { provider: AIProvider }) {
   const update = useUpdateAI()
@@ -40,11 +43,28 @@ export function AIProviderPanel({ provider }: { provider: AIProvider }) {
     if (!p) return
     setPreset(label)
     setResult(null)
-    set(p.provider === 'anthropic' ? { provider: 'anthropic', baseUrl: '', model: '' } : { provider: 'openai', baseUrl: p.baseUrl, model: p.model, priceInput: String(p.priceInput), priceOutput: String(p.priceOutput) })
+    set(p.provider === 'anthropic' ? { provider: 'anthropic', baseUrl: '', model: '', apiKey: '' } : { provider: 'openai', baseUrl: p.baseUrl, model: p.model, priceInput: String(p.priceInput), priceOutput: String(p.priceOutput), apiKey: '' })
   }
 
+  // The model list follows the link and key as they're typed.
+  const link = useDebouncedValue(form.baseUrl.trim(), 500)
+  const key = useDebouncedValue(form.apiKey.trim(), 500)
+  const savedKey = form.provider === provider.name && provider.keySource !== ''
+  const models = useAIModels({ provider: form.provider, baseUrl: link, apiKey: key, enabled: openai ? LINK_RE.test(link) : Boolean(key) || savedKey })
+  const options = (models.data?.models ?? []).map((m) => ({ value: m.id, label: m.name }))
+  const listError = models.data?.error ?? (models.error ? models.error.message : '')
+  const modelFooter = models.isFetching
+    ? null
+    : listError
+      ? `Couldn't list models: ${listError}. You can still type a name.`
+      : models.data
+        ? `${options.length} ${options.length === 1 ? 'model' : 'models'} on this link`
+        : openai
+          ? 'Add the link to see its models.'
+          : 'Add the key to see the models.'
+
   const prices = { priceInput: Number(form.priceInput), priceOutput: Number(form.priceOutput) }
-  const invalid = openai && (!/^https?:\/\/\S+$/.test(form.baseUrl.trim()) || !form.model.trim() || Number.isNaN(prices.priceInput) || Number.isNaN(prices.priceOutput))
+  const invalid = openai && (!LINK_RE.test(form.baseUrl.trim()) || !form.model.trim() || Number.isNaN(prices.priceInput) || Number.isNaN(prices.priceOutput))
 
   const save = () =>
     update.mutate(
@@ -53,53 +73,63 @@ export function AIProviderPanel({ provider }: { provider: AIProvider }) {
         onSuccess: () => {
           set({ apiKey: '' })
           setResult(null)
-          toast.success('AI provider saved')
+          toast.success('AI setup saved')
         },
         onError: (e) => toast.error("Couldn't save that", { body: e.message }),
       },
     )
 
   const runTest = () => test.mutate(undefined, { onSuccess: setResult, onError: (e) => setResult({ ok: false, model: '', latencyMs: 0, error: e.message }) })
+  const keyNote = savedKey ? `${KEY_SOURCE[provider.keySource]}${provider.keyHint ? ` · ${provider.keyHint}` : ''}. Leave empty to keep it.` : openai ? 'Not needed for a local Ollama.' : 'From console.anthropic.com → API keys.'
 
   return (
     <Panel
-      title="Provider"
-      sub="Which AI answers. Keys are stored encrypted and never shown again."
+      title="Model setup"
+      sub="Where AI requests go: the link, its key and the model. The key is stored encrypted and never shown again."
       aside={
         <Badge tone={provider.ready ? 'success' : 'warning'} dot>
           {provider.ready ? 'Ready' : 'Not set up'}
         </Badge>
       }
     >
-      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Provider">
-        {PRESETS.map((p) => (
-          <button
-            key={p.label}
-            type="button"
-            role="radio"
-            aria-checked={preset === p.label}
-            onClick={() => choose(p.label)}
-            className={cn(
-              'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-              preset === p.label ? 'bg-primary-soft text-primary-soft-fg' : 'bg-surface-2 text-fg-muted hover:bg-surface-3 hover:text-fg',
-            )}
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
+      <Field label="Link">
+        <div className="flex flex-col gap-2.5">
+          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Link">
+            {PRESETS.map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                role="radio"
+                aria-checked={preset === p.label}
+                onClick={() => choose(p.label)}
+                className={cn(
+                  'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+                  preset === p.label ? 'bg-primary-soft text-primary-soft-fg' : 'bg-surface-2 text-fg-muted hover:bg-surface-3 hover:text-fg',
+                )}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          {openai && <Input aria-label="Link URL" value={form.baseUrl} placeholder="https://api.example.com/v1" onChange={(e) => set({ baseUrl: e.target.value })} />}
+        </div>
+      </Field>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        {openai && (
-          <Field label="Link" hint="The API's base URL, ending before /chat/completions.">
-            <Input value={form.baseUrl} placeholder="https://api.example.com/v1" onChange={(e) => set({ baseUrl: e.target.value })} />
-          </Field>
-        )}
-        <Field label="Model" hint={openai ? 'Exactly as the provider names it.' : 'Leave empty for claude-opus-5-5.'}>
-          <Input value={form.model} placeholder={openai ? 'llama-3.3-70b-versatile' : 'claude-opus-5-5'} onChange={(e) => set({ model: e.target.value })} />
+        <Field label="API key" hint={keyNote}>
+          <Input type="password" autoComplete="new-password" data-1p-ignore value={form.apiKey} placeholder={savedKey ? '••••••••' : openai ? 'Optional' : 'sk-ant-…'} onChange={(e) => set({ apiKey: e.target.value })} />
         </Field>
-        <Field label="API key" hint={`${KEY_SOURCE[form.provider === provider.name ? provider.keySource : '']}${form.provider === provider.name && provider.keyHint ? ` · ${provider.keyHint}` : ''}. Leave empty to keep it.`}>
-          <Input type="password" autoComplete="new-password" data-1p-ignore value={form.apiKey} placeholder={openai ? 'Not needed for a local Ollama' : 'sk-ant-…'} onChange={(e) => set({ apiKey: e.target.value })} />
+        <Field label="Model" hint={modelFooter ?? 'Loading models…'}>
+          <Combobox
+            aria-label="Model"
+            value={form.model}
+            onChange={(model) => set({ model })}
+            options={openai ? options : [{ value: '', label: `Default (${DEFAULT_CLAUDE})` }, ...options.filter((o) => o.value !== '')]}
+            placeholder={openai ? 'Choose a model' : `Default (${DEFAULT_CLAUDE})`}
+            loading={models.isFetching}
+            empty={listError ? 'No list from this link. Type a model name.' : 'No models match'}
+            allowCustom
+          />
         </Field>
         {openai && (
           <>
@@ -127,7 +157,7 @@ export function AIProviderPanel({ provider }: { provider: AIProvider }) {
           </p>
         )}
       </div>
-      {openai && <p className="text-sm text-fg-muted">These models read CVs as plain text, so complex layouts may lose detail.</p>}
+      {openai && <p className="text-sm text-fg-muted">These models read CVs as plain text, so complex layouts may lose detail. Web job search needs Anthropic.</p>}
     </Panel>
   )
 }

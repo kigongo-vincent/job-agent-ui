@@ -245,3 +245,5 @@ export type SecretState = {
   custom: boolean
   updatedAt: string | null
 }
+
+export type AIModelList = { models: { id: string; name: string }[]; error?: string }
