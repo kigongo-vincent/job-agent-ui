@@ -48,7 +48,7 @@ export function useAppActions() {
       confirmLabel: 'Delete',
       danger: true,
     })
-    if (!ok) return
+    if (!ok) return false
     del.mutate(app, {
       onSuccess: () =>
         toast.success('Application deleted', {
@@ -56,6 +56,7 @@ export function useAppActions() {
         }),
       onError: (e) => toast.error("Couldn't delete it", { body: e.message }),
     })
+    return true
   }
 
   return { moveTo, remove }

@@ -75,3 +75,25 @@ export type CoverLetter = {
 
 /** PUT /applications/:id/draft */
 export type DraftUpdate = { answers: Record<string, string>; documents: Record<string, string | null>; message: string | null }
+
+/** GET /applications/:id — the board card plus its history, what was sent and the job. */
+export type ApplicationDetail = Application & {
+  createdAt: string
+  timeline: { stage: Stage; label: string; at: string }[]
+  job: {
+    id: string
+    location: string
+    workMode: string
+    salary: string | null
+    source: string
+    applyUrl: string | null
+    deadline: string | null
+    postedAt: string
+    summary: string
+    skills: string[]
+  } | null
+  email: { to: string; subject: string; message: string; sent: boolean; threadUrl: string | null } | null
+  questions: { label: string; answer: string }[]
+  documents: { label: string; kind: string; fileName: string }[]
+  coverLetter: CoverLetter | null
+}

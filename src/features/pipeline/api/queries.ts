@@ -1,11 +1,12 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { http } from '@/lib/api'
-import type { Application, CoverLetterTone, Draft, DraftUpdate, NewApplication, Stage } from './types'
+import type { Application, ApplicationDetail, CoverLetterTone, Draft, DraftUpdate, NewApplication, Stage } from './types'
 
 export const pipelineKeys = {
   all: ['applications'] as const,
   list: () => [...pipelineKeys.all, 'list'] as const,
   draft: (id: string) => [...pipelineKeys.all, 'draft', id] as const,
+  detail: (id: string) => [...pipelineKeys.all, 'detail', id] as const,
 }
 
 export const applicationsQuery = () =>
@@ -97,6 +98,9 @@ export function useClearApplications() {
     onSuccess: () => qc.invalidateQueries({ queryKey: pipelineKeys.all }),
   })
 }
+
+export const useApplicationDetail = (id: string | null) =>
+  useQuery({ queryKey: pipelineKeys.detail(id ?? ''), queryFn: ({ signal }) => http.get<ApplicationDetail>(`/applications/${id}`, { signal }), enabled: !!id, staleTime: 0 })
 
 export const draftQuery = (id: string) => queryOptions({ queryKey: pipelineKeys.draft(id), queryFn: ({ signal }) => http.get<Draft>(`/applications/${id}/draft`, { signal }), staleTime: 0 })
 export const useDraft = (id: string | null) => useQuery({ ...draftQuery(id ?? ''), enabled: !!id })

@@ -7,7 +7,7 @@ import { homeSummaryQuery } from '@/features/home'
 import { insightsQuery } from '@/features/insights'
 import { jobsQuery } from '@/features/jobs'
 import { ONBOARDING_STEPS, onboardingStateQuery, type OnboardingStep } from '@/features/onboarding'
-import { applicationsQuery, DraftHost } from '@/features/pipeline'
+import { applicationsQuery, DetailsHost, DraftHost } from '@/features/pipeline'
 import { prepQuery } from '@/features/prep'
 import { profileQuery } from '@/features/profile'
 import { settingsQuery } from '@/features/settings'
@@ -112,6 +112,7 @@ const appRoute = createRoute({
   component: () => (
     <AppShell>
       <DraftHost />
+      <DetailsHost />
       <Outlet />
     </AppShell>
   ),

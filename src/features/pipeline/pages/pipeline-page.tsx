@@ -9,14 +9,9 @@ import {
   Columns,
   SquaresFour,
   HandWaving,
-  PaperPlaneTilt,
   Plus,
   Robot,
-  Trophy,
   User,
-  UsersThree,
-  XCircle,
-  ChatCircleText,
 } from '@phosphor-icons/react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useState, type FormEvent, type ReactNode } from 'react'
@@ -24,23 +19,17 @@ import { useTab } from '@/shared/hooks/use-tab'
 import { Badge, Button, CompanyLogo, EmptyState, Field, Input, Menu, MenuItem, MenuSeparator, MenuSub, Modal, Segmented, Skeleton } from '@/shared/ui'
 import { cn } from '@/shared/lib/cn'
 import { relativeTime } from '@/shared/lib/format'
-import { toneText, type Tone } from '@/shared/lib/tone'
+import { toneText } from '@/shared/lib/tone'
 import { useAddApplication, useApplications } from '../api/queries'
+import { openDetails } from '../model/details-store'
 import { openDraft } from '../model/draft-store'
 import { STAGE_NAME, useAppActions } from '../model/use-app-actions'
 import { toast } from '@/shared/lib/toast'
 import { useNavigate } from '@tanstack/react-router'
 import { STAGES, type Application, type Stage } from '../api/types'
 import { SendCountdown } from '../components/send-countdown'
+import { STAGE } from '../model/stage-meta'
 
-const STAGE: Record<Stage, { label: string; tone: Tone; icon: ReactNode }> = {
-  draft: { label: 'Needs you', tone: 'warning', icon: <HandWaving /> },
-  submitted: { label: 'Sent', tone: 'neutral', icon: <PaperPlaneTilt /> },
-  responded: { label: 'Responded', tone: 'info', icon: <ChatCircleText /> },
-  interview: { label: 'Interview', tone: 'primary', icon: <UsersThree /> },
-  offer: { label: 'Offer', tone: 'success', icon: <Trophy /> },
-  closed: { label: 'Closed', tone: 'neutral', icon: <XCircle /> },
-}
 
 export function PipelinePage() {
   const { data, isPending, isError, error } = useApplications()
@@ -184,8 +173,13 @@ function Card({ app }: { app: Application }) {
           setDragging(true)
         }}
         onDragEnd={() => setDragging(false)}
+        role="button"
+        tabIndex={0}
+        onClick={(e) => !(e.target as HTMLElement).closest('button, a, [role=menuitem]') && openDetails(app)}
+        onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && openDetails(app)}
+        aria-label={`${app.title} at ${app.company}: open details`}
         aria-roledescription="Draggable card. Use the actions menu to move it with a keyboard."
-        className={cn('group cursor-grab space-y-3 rounded-lg bg-surface-2 p-3.5 transition-[opacity,background-color] hover:bg-surface-3 active:cursor-grabbing', dragging && 'opacity-40')}
+        className={cn('group cursor-pointer space-y-3 rounded-lg bg-surface-2 p-3.5 transition-[opacity,background-color] hover:bg-surface-3 active:cursor-grabbing', dragging && 'opacity-40')}
       >
         <div className="flex items-start gap-3">
           <CompanyLogo name={app.company} src={app.companyLogo} size="sm" />
