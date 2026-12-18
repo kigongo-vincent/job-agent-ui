@@ -71,7 +71,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </ul>
           </nav>
         </header>
-        <main className="min-h-0 flex-1 overflow-y-auto">
+        <main className="relative min-h-0 flex-1 overflow-y-auto">
           <div className="page-pad w-full px-(--page-x) pb-16 pt-4 lg:py-10">{children}</div>
         </main>
       </div>

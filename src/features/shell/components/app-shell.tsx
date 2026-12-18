@@ -23,7 +23,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <UserMenu compact />
           </div>
         </header>
-        <main className="min-h-0 flex-1 overflow-y-auto">
+        <main className="relative min-h-0 flex-1 overflow-y-auto">
           <div className="page-pad w-full px-(--page-x) pb-28 pt-4 lg:py-10">{children}</div>
         </main>
       </div>
