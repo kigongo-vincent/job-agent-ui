@@ -107,3 +107,11 @@ export function useUnapplyJob() {
     },
   })
 }
+
+/** Ask the agent to search the web for jobs now. It runs in the background; progress streams to the agent dock. */
+export function useWebSearch() {
+  return useMutation({
+    mutationKey: [...jobsKeys.all, 'web-search'],
+    mutationFn: () => http.post<{ queued: boolean }>('/jobs/web-search'),
+  })
+}

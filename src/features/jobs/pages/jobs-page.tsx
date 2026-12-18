@@ -1,4 +1,4 @@
-import { BookmarkSimple, Briefcase, CircleNotch, MagnifyingGlass, Sparkle, SquaresFour, Warning, X } from '@phosphor-icons/react'
+import { BookmarkSimple, Briefcase, CircleNotch, GlobeHemisphereEast, MagnifyingGlass, Sparkle, SquaresFour, Warning, X } from '@phosphor-icons/react'
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import { useTab } from '@/shared/hooks/use-tab'
@@ -6,8 +6,9 @@ import { useDebouncedValue } from '@/shared/hooks/use-debounced-value'
 import { useOnVisible } from '@/shared/hooks/use-on-visible'
 import { Button, Chip, EmptyState, Input, Segmented, Skeleton } from '@/shared/ui'
 import { cn } from '@/shared/lib/cn'
+import { toast } from '@/shared/lib/toast'
 import { stagger } from '@/shared/lib/motion'
-import { useJobs } from '../api/queries'
+import { useJobs, useWebSearch } from '../api/queries'
 import { EMPTY_SEARCH, type Job, type JobSearch, type JobsFilter } from '../api/types'
 import { FilterDrawer } from '../components/filter-drawer'
 import { activeFilterCount } from '../model/search'
@@ -100,6 +101,7 @@ export function JobsPage() {
             />
           </div>
           <FilterDrawer value={filters} onApply={setFilters} />
+          <WebSearchButton />
         </div>
         <ActiveFilters value={filters} onChange={setFilters} />
       </div>
@@ -290,5 +292,27 @@ function ActiveFilters({ value: v, onChange }: { value: JobSearch; onChange: (s:
         Clear all
       </button>
     </div>
+  )
+}
+
+/** Has the agent search the web for jobs that fit, on top of the job boards it crawls. */
+function WebSearchButton() {
+  const search = useWebSearch()
+  return (
+    <Button
+      variant="secondary"
+      className="h-11"
+      aria-label="Search the web for jobs"
+      leading={<GlobeHemisphereEast />}
+      loading={search.isPending}
+      onClick={() =>
+        search.mutate(undefined, {
+          onSuccess: () => toast.success('Searching the web for you', { body: 'Follow along in the corner. New jobs land in your list as they’re found.' }),
+          onError: (e) => toast.error(e.message),
+        })
+      }
+    >
+      <span className="hidden sm:inline">Search the web</span>
+    </Button>
   )
 }
