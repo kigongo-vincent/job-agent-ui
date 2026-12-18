@@ -27,7 +27,7 @@ import { useClearApplications } from '@/features/pipeline'
 import { fitOf } from '@/features/jobs'
 import type { AutonomySettings } from '@/features/onboarding'
 import { useTab } from '@/shared/hooks/use-tab'
-import { Badge, Button, Field, GmailLogo, GoogleCalendarLogo, Input, Menu, Modal, MenuItem, MenuLabel, MenuSeparator, Segmented, Skeleton, Slider, Switch, TagInput } from '@/shared/ui'
+import { Badge, Button, Field, GmailLogo, GoogleCalendarLogo, GoogleDriveLogo, Input, Menu, Modal, MenuItem, MenuLabel, MenuSeparator, Segmented, Skeleton, Slider, Switch, TagInput } from '@/shared/ui'
 import { confirm } from '@/shared/lib/confirm'
 import { toast } from '@/shared/lib/toast'
 import { http } from '@/lib/api'
@@ -96,6 +96,11 @@ const GRANTS: { key: keyof GoogleGrants; label: string; body: string }[] = [
     key: 'calendar',
     label: 'Calendar',
     body: 'Adds interviews to your calendar.',
+  },
+  {
+    key: 'drive',
+    label: 'Drive',
+    body: 'Add documents from Drive, and save them to a Njia folder. Njia only sees files you pick.',
   },
 ]
 
@@ -371,9 +376,10 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
   )
 }
 
-const APPS: { name: string; logo: ReactNode; perms: (typeof GRANTS)[number][]; test: TestKind }[] = [
-  { name: 'Gmail', logo: <GmailLogo className="size-6" />, perms: GRANTS.filter((g) => g.key !== 'calendar'), test: 'email' },
+const APPS: { name: string; logo: ReactNode; perms: (typeof GRANTS)[number][]; test?: TestKind }[] = [
+  { name: 'Gmail', logo: <GmailLogo className="size-6" />, perms: GRANTS.filter((g) => g.key === 'gmailSend' || g.key === 'gmailRead'), test: 'email' },
   { name: 'Google Calendar', logo: <GoogleCalendarLogo className="size-6" />, perms: GRANTS.filter((g) => g.key === 'calendar'), test: 'invite' },
+  { name: 'Google Drive', logo: <GoogleDriveLogo className="size-6" />, perms: GRANTS.filter((g) => g.key === 'drive') },
 ]
 
 const RETURN_NOTES: Record<string, { ok: boolean; title: string; body?: string }> = {
@@ -524,9 +530,9 @@ function Connections() {
                   )
                 })}
               </ul>
-              {session.grants[app.test === 'email' ? 'gmailSend' : 'calendar'] && (
+              {app.test && session.grants[app.test === 'email' ? 'gmailSend' : 'calendar'] && (
                 <div className="mt-4 sm:pl-14">
-                  <Button size="sm" variant="secondary" leading={app.test === 'email' ? <PaperPlaneTilt className="size-4" /> : <CalendarPlus className="size-4" />} onClick={() => setTesting(app.test)}>
+                  <Button size="sm" variant="secondary" leading={app.test === 'email' ? <PaperPlaneTilt className="size-4" /> : <CalendarPlus className="size-4" />} onClick={() => setTesting(app.test ?? null)}>
                     {app.test === 'email' ? 'Send a test email' : 'Send a test invite'}
                   </Button>
                 </div>

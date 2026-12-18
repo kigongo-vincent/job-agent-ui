@@ -51,7 +51,7 @@ const fresh = (): Db => ({
       avatarUrl: null,
     },
     onboarding: { completed: false },
-    grants: { gmailSend: false, gmailRead: false, calendar: false },
+    grants: { gmailSend: false, gmailRead: false, calendar: false, drive: false },
   },
   onboarding: {
     step: 'cv',

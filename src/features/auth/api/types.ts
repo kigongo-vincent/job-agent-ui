@@ -11,6 +11,7 @@ export type GoogleGrants = {
   gmailSend: boolean
   gmailRead: boolean
   calendar: boolean
+  drive: boolean
 }
 
 /** GET /auth/session: who is signed in, and where they are in the product. */

@@ -1,4 +1,4 @@
-import { CalendarBlank, CheckCircle, EnvelopeOpen, LockKey, PaperPlaneTilt } from '@phosphor-icons/react'
+import { CalendarBlank, CheckCircle, EnvelopeOpen, LockKey, PaperPlaneTilt, FolderSimple } from '@phosphor-icons/react'
 import { useState, type ReactNode } from 'react'
 import { useSession, type GoogleGrants } from '@/features/auth'
 import { Badge, Button, Switch } from '@/shared/ui'
@@ -33,6 +33,12 @@ const SCOPES: {
     body: 'Interview invites become events with reminders.',
     icon: <CalendarBlank />,
   },
+  {
+    key: 'drive',
+    title: 'Use documents from Google Drive',
+    body: 'Pick your CV and certificates straight from Drive. Njia only sees files you pick.',
+    icon: <FolderSimple />,
+  },
 ]
 
 export function ConnectStep({ onDone, onBack }: StepProps) {
@@ -43,6 +49,7 @@ export function ConnectStep({ onDone, onBack }: StepProps) {
     gmailSend: true,
     gmailRead: true,
     calendar: false,
+    drive: false,
   })
   const pending = SCOPES.filter((s) => want[s.key] && !grants?.[s.key]).map((s) => s.key)
   const anyGranted = !!grants && Object.values(grants).some(Boolean)

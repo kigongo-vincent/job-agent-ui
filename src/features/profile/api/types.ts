@@ -15,6 +15,8 @@ export type DocumentFile = {
   uploadedAt: string
   /** Attach without asking when a job asks for this kind. */
   autoAttach: boolean
+  /** Where the file lives in the user's Google Drive, once imported from or saved to it. */
+  driveLink?: string | null
 }
 
 /** GET /documents. `demand` = share of your current matches that ask for each kind (0..1). */

@@ -1,7 +1,8 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { http } from '@/lib/api'
 import { profileKeys } from './keys'
-import type { DocumentFile, DocumentPatch, DocumentsOverview, Preferences, Profile, UploadInput } from './types'
+import { pickFromDrive, type PickerConfig } from '../lib/drive-picker'
+import type { DocKind, DocumentFile, DocumentPatch, DocumentsOverview, Preferences, Profile, UploadInput } from './types'
 
 export const profileQuery = () => queryOptions({ queryKey: profileKeys.details(), queryFn: ({ signal }) => http.get<Profile>('/profile', { signal }) })
 export const documentsQuery = () => queryOptions({ queryKey: profileKeys.documents(), queryFn: ({ signal }) => http.get<DocumentsOverview>('/documents', { signal }) })
@@ -80,6 +81,27 @@ export function useRestoreDocument() {
   return useMutation({
     mutationKey: [...profileKeys.all, 'restore-doc'],
     mutationFn: (id: string) => http.post<DocumentFile>(`/documents/${id}/restore`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: profileKeys.documents() }),
+  })
+}
+
+export function useImportFromDrive() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ kind, title }: { kind: DocKind; title: string }) => {
+      const config = await http.get<PickerConfig>('/integrations/google/picker')
+      const fileIds = await pickFromDrive(config, title)
+      if (!fileIds.length) return []
+      return http.post<DocumentFile[]>('/documents/drive', { fileIds, kind }, { timeoutMs: 120_000 })
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: profileKeys.documents() }),
+  })
+}
+
+export function useSaveToDrive() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => http.post<DocumentFile>(`/documents/${id}/drive`, undefined, { timeoutMs: 120_000 }),
     onSuccess: () => qc.invalidateQueries({ queryKey: profileKeys.documents() }),
   })
 }

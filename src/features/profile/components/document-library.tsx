@@ -1,12 +1,14 @@
-import { DotsThree, FileImage, FilePdf, FileDoc, PencilSimple, Sparkle, Trash, UploadSimple } from '@phosphor-icons/react'
+import { ArrowSquareOut, DotsThree, FileImage, FilePdf, FileDoc, PencilSimple, Sparkle, Trash, UploadSimple } from '@phosphor-icons/react'
+import { useNavigate } from '@tanstack/react-router'
+import { useSession } from '@/features/auth'
 import { motion } from 'motion/react'
 import { useState, type DragEvent } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { confirm } from '@/shared/lib/confirm'
 import { fadeUp } from '@/shared/lib/motion'
 import { toast } from '@/shared/lib/toast'
-import { Badge, Button, Field, Input, Menu, MenuItem, MenuSeparator, Modal, Skeleton, Switch } from '@/shared/ui'
-import { useDeleteDocument, useDocuments, useRestoreDocument, useUpdateDocument, useUploadDocument } from '../api/queries'
+import { Badge, Button, Field, GoogleDriveLogo, Input, Menu, MenuItem, MenuSeparator, Modal, Skeleton, Switch } from '@/shared/ui'
+import { useDeleteDocument, useDocuments, useImportFromDrive, useRestoreDocument, useSaveToDrive, useUpdateDocument, useUploadDocument } from '../api/queries'
 import { DOC_KINDS, type DocKind, type DocumentFile } from '../api/types'
 import { checkFile, DOC_META, formatBytes } from '../model/docs'
 import { UploadButton } from './upload-button'
@@ -99,9 +101,12 @@ function KindRow({ kind, docs, demand }: { kind: DocKind; docs: DocumentFile[]; 
           <p className="text-sm text-fg-muted">{meta.body}</p>
           {demand !== undefined && demand > 0 && <p className="text-xs text-fg-subtle">{demand >= 1 ? 'Asked for by every job' : `Asked for by ${Math.round(demand * 100)}% of your matches`}</p>}
         </div>
-        <UploadButton kind={kind} variant={empty ? 'primary' : 'secondary'}>
-          {empty ? 'Upload' : meta.multiple ? 'Add another' : 'Replace'}
-        </UploadButton>
+        <div className="flex flex-wrap gap-2">
+          <FromDrive kind={kind} label={meta.label} />
+          <UploadButton kind={kind} variant={empty ? 'primary' : 'secondary'}>
+            {empty ? 'Upload' : meta.multiple ? 'Add another' : 'Replace'}
+          </UploadButton>
+        </div>
       </div>
 
       {docs.length > 0 && (
@@ -122,7 +127,49 @@ function KindRow({ kind, docs, demand }: { kind: DocKind; docs: DocumentFile[]; 
   )
 }
 
+/** Without Drive connected, sends people to Connections first. */
+function useDriveConnected() {
+  const { data } = useSession()
+  const navigate = useNavigate()
+  const connected = !!data?.grants.drive
+  const askToConnect = () =>
+    toast('Connect Google Drive first', {
+      body: 'Turn on Drive in Settings → Connections. Njia only sees files you pick.',
+      action: { label: 'Open Connections', onClick: () => void navigate({ to: '/settings', search: { tab: 'connections' } }) },
+    })
+  return { connected, askToConnect }
+}
+
+function FromDrive({ kind, label }: { kind: DocKind; label: string }) {
+  const drive = useImportFromDrive()
+  const { connected, askToConnect } = useDriveConnected()
+  const pick = () => {
+    if (!connected) return askToConnect()
+    drive.mutate(
+      { kind, title: `Pick your ${label.toLowerCase()}` },
+      {
+        onSuccess: (docs) => docs.length > 0 && toast.success(docs.length === 1 ? `Added from Drive` : `Added ${docs.length} files from Drive`, { body: docs.map((d) => d.fileName).join(', ') }),
+        onError: (e) => e.message !== 'cancelled' && toast.error('Couldn’t add it from Drive', { body: e.message }),
+      },
+    )
+  }
+  return (
+    <Button variant="secondary" leading={<GoogleDriveLogo className="size-4" />} loading={drive.isPending} onClick={pick}>
+      From Drive
+    </Button>
+  )
+}
+
 function FileRow({ doc }: { doc: DocumentFile }) {
+  const saveToDrive = useSaveToDrive()
+  const { connected, askToConnect } = useDriveConnected()
+  const toDrive = () => {
+    if (!connected) return askToConnect()
+    saveToDrive.mutate(doc.id, {
+      onSuccess: (d) => toast.success('Saved to your Njia folder in Drive', d.driveLink ? { action: { label: 'Open', onClick: () => window.open(d.driveLink!, '_blank', 'noopener') } } : undefined),
+      onError: (e) => toast.error('Couldn’t save it to Drive', { body: e.message }),
+    })
+  }
   const update = useUpdateDocument()
   const del = useDeleteDocument()
   const restore = useRestoreDocument()
@@ -143,7 +190,10 @@ function FileRow({ doc }: { doc: DocumentFile }) {
     <li className="flex flex-wrap items-center gap-3 rounded-lg bg-surface-2 px-3.5 py-2.5">
       <FileIcon mime={doc.mime} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-fg">{doc.label}</p>
+        <p className="flex items-center gap-1.5 truncate text-sm font-medium text-fg">
+          {doc.label}
+          {doc.driveLink && <GoogleDriveLogo className="size-3.5 shrink-0" />}
+        </p>
         <p className="truncate text-xs text-fg-subtle">
           {doc.fileName} · {formatBytes(doc.sizeBytes)} · Added {date(doc.uploadedAt)}
         </p>
@@ -168,6 +218,15 @@ function FileRow({ doc }: { doc: DocumentFile }) {
         <MenuItem icon={<Sparkle />} onSelect={() => update.mutate({ id: doc.id, patch: { autoAttach: !doc.autoAttach } })}>
           {doc.autoAttach ? 'Ask before attaching' : 'Attach automatically'}
         </MenuItem>
+        {doc.driveLink ? (
+          <MenuItem icon={<ArrowSquareOut />} onSelect={() => window.open(doc.driveLink!, '_blank', 'noopener')}>
+            Open in Google Drive
+          </MenuItem>
+        ) : (
+          <MenuItem icon={<GoogleDriveLogo />} onSelect={toDrive}>
+            {saveToDrive.isPending ? 'Saving to Drive…' : 'Save to Google Drive'}
+          </MenuItem>
+        )}
         <MenuSeparator />
         <MenuItem icon={<Trash />} danger onSelect={() => void remove()}>
           Delete
