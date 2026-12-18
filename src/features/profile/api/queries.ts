@@ -1,8 +1,12 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { http } from '@/lib/api'
 import { profileKeys } from './keys'
 import { pickFromDrive, type PickerConfig } from '../lib/drive-picker'
 import type { DocKind, DocumentFile, DocumentPatch, DocumentsOverview, Preferences, Profile, UploadInput } from './types'
+
+/** Drafts recount what they're missing when documents change, so applications and Today refresh too. */
+const documentsChanged = (qc: QueryClient) =>
+  Promise.all(['documents', 'applications', 'home'].map((key) => qc.invalidateQueries({ queryKey: key === 'documents' ? profileKeys.documents() : [key] })))
 
 export const profileQuery = () => queryOptions({ queryKey: profileKeys.details(), queryFn: ({ signal }) => http.get<Profile>('/profile', { signal }) })
 export const documentsQuery = () => queryOptions({ queryKey: profileKeys.documents(), queryFn: ({ signal }) => http.get<DocumentsOverview>('/documents', { signal }) })
@@ -45,7 +49,7 @@ export function useUploadDocument() {
       form.append('library', String(library))
       return http.post<DocumentFile>('/documents', form, { timeoutMs: 120_000 })
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: profileKeys.documents() }),
+    onSuccess: () => documentsChanged(qc),
   })
 }
 
@@ -62,7 +66,7 @@ export function useUpdateDocument() {
       return { prev }
     },
     onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(profileKeys.documents(), ctx.prev),
-    onSettled: () => qc.invalidateQueries({ queryKey: profileKeys.documents() }),
+    onSettled: () => documentsChanged(qc),
   })
 }
 
@@ -71,7 +75,7 @@ export function useDeleteDocument() {
   return useMutation({
     mutationKey: [...profileKeys.all, 'delete-doc'],
     mutationFn: (id: string) => http.delete<void>(`/documents/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: profileKeys.documents() }),
+    onSuccess: () => documentsChanged(qc),
   })
 }
 
@@ -81,7 +85,7 @@ export function useRestoreDocument() {
   return useMutation({
     mutationKey: [...profileKeys.all, 'restore-doc'],
     mutationFn: (id: string) => http.post<DocumentFile>(`/documents/${id}/restore`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: profileKeys.documents() }),
+    onSuccess: () => documentsChanged(qc),
   })
 }
 
@@ -94,7 +98,7 @@ export function useImportFromDrive() {
       if (!fileIds.length) return []
       return http.post<DocumentFile[]>('/documents/drive', { fileIds, kind }, { timeoutMs: 120_000 })
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: profileKeys.documents() }),
+    onSuccess: () => documentsChanged(qc),
   })
 }
 
@@ -102,6 +106,6 @@ export function useSaveToDrive() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => http.post<DocumentFile>(`/documents/${id}/drive`, undefined, { timeoutMs: 120_000 }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: profileKeys.documents() }),
+    onSuccess: () => documentsChanged(qc),
   })
 }
