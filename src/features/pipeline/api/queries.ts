@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { http } from '@/lib/api'
-import type { Application, Draft, DraftUpdate, NewApplication, Stage } from './types'
+import type { Application, CoverLetterTone, Draft, DraftUpdate, NewApplication, Stage } from './types'
 
 export const pipelineKeys = {
   all: ['applications'] as const,
@@ -98,6 +98,21 @@ export function useSaveDraft() {
     },
   })
 }
+
+/** Write, rewrite or edit the draft's cover letter; the server typesets the PDF and attaches it. */
+function useCoverLetterMutation<V>(fn: (v: V) => Promise<Draft>) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (d) => {
+      qc.setQueryData(pipelineKeys.draft(d.applicationId), d)
+      void qc.invalidateQueries({ queryKey: pipelineKeys.list() })
+    },
+  })
+}
+export const useWriteCoverLetter = () => useCoverLetterMutation(({ id, tone }: { id: string; tone: CoverLetterTone }) => http.post<Draft>(`/applications/${id}/cover-letter`, { tone }))
+export const useEditCoverLetter = () => useCoverLetterMutation(({ id, text }: { id: string; text: string }) => http.put<Draft>(`/applications/${id}/cover-letter`, { text }))
+export const useRemoveCoverLetter = () => useCoverLetterMutation((id: string) => http.delete<Draft>(`/applications/${id}/cover-letter`))
 
 /** Save and send. The API checks every required answer and document is there (422 otherwise). */
 export function useSendDraft() {

@@ -6,7 +6,8 @@ import { cn } from '@/shared/lib/cn'
 import { toast } from '@/shared/lib/toast'
 import { Avatar, Button, Chip, CompanyLogo, Drawer, Field, Input, Menu, MenuItem, MenuLabel, MenuSeparator, Skeleton, Switch, Textarea } from '@/shared/ui'
 import { useDraft, useMoveApplication, useSaveDraft, useSendDraft } from '../api/queries'
-import type { Application, Draft, DraftUpdate } from '../api/types'
+import type { Application, CoverLetter, Draft, DraftUpdate } from '../api/types'
+import { CoverLetterPanel } from './cover-letter-panel'
 
 const CHANNEL = {
   email: 'Sent by email from your Gmail',
@@ -54,7 +55,7 @@ function Body({ app, draft, onDone }: { app: Application; draft: Draft; onDone: 
   const [attached, setAttached] = useState<Record<string, string | null>>(() => Object.fromEntries(draft.documents.map((d) => [d.id, d.docId])))
   const [message, setMessage] = useState(draft.message ?? '')
   // One-off uploads aren't in the library list, so remember their names here.
-  const [oneOff, setOneOff] = useState<Record<string, DocumentFile>>({})
+  const [oneOff, setOneOff] = useState<Record<string, DocumentFile>>(() => (draft.coverLetter ? { [draft.coverLetter.docId]: letterFile(draft.coverLetter) } : {}))
   const [saveToLibrary, setSaveToLibrary] = useState(true)
 
   const library = docs.data?.items ?? []
@@ -227,6 +228,16 @@ function Body({ app, draft, onDone }: { app: Application; draft: Draft; onDone: 
         </Group>
       )}
 
+      <CoverLetterPanel
+        app={app}
+        draft={draft}
+        onChange={(d) => {
+          const letter = d.coverLetter
+          if (letter) setOneOff((m) => ({ ...m, [letter.docId]: letterFile(letter) }))
+          setAttached((a) => ({ ...a, ...Object.fromEntries(d.documents.filter((x) => x.kind === 'cover_letter').map((x) => [x.id, x.docId])) }))
+        }}
+      />
+
       <Group
         title="Documents"
         sub="What the job asks for. Files from your documents are attached automatically."
@@ -357,6 +368,11 @@ function Body({ app, draft, onDone }: { app: Application; draft: Draft; onDone: 
       </div>
     </div>
   )
+}
+
+/** The generated letter is a one-off file, so it isn't in the library list. */
+function letterFile(letter: CoverLetter): DocumentFile {
+  return { id: letter.docId, kind: 'cover_letter', label: 'Cover letter', fileName: letter.fileName, mime: 'application/pdf', sizeBytes: 0, uploadedAt: letter.generatedAt, autoAttach: false }
 }
 
 function Group({ title, sub, aside, children }: { title: string; sub?: string; aside?: React.ReactNode; children: React.ReactNode }) {

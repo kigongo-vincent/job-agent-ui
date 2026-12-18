@@ -56,6 +56,19 @@ export type Draft = {
   message: string | null
   questions: DraftQuestion[]
   documents: DraftDocument[]
+  /** The letter Njia wrote for this job; its PDF is attached to the cover letter slot. */
+  coverLetter?: CoverLetter
+}
+
+export type CoverLetterTone = 'warm' | 'formal' | 'brief'
+
+export type CoverLetter = {
+  text: string
+  source: 'ai' | 'template' | 'edited'
+  tone: CoverLetterTone
+  docId: string
+  fileName: string
+  generatedAt: string
 }
 
 /** PUT /applications/:id/draft */
