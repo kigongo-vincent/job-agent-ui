@@ -63,7 +63,7 @@ export function HomePage() {
   const status = STATUS[data.agent.status]
   return (
     <motion.div variants={stagger(0.05)} initial="initial" animate="animate" className="space-y-6">
-      <motion.header variants={fadeUp} className="page-header flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <motion.header variants={fadeUp} className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <p className="text-sm text-fg-muted">{greeting()}</p>
           <h1 className="text-2xl font-semibold tracking-tight text-fg">{data.firstName}, here's today</h1>

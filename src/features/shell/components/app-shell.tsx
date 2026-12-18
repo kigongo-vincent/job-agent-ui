@@ -1,6 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { useRef, type ReactNode } from 'react'
-import { useScrollDirection } from '@/shared/hooks/use-scroll-direction'
+import type { ReactNode } from 'react'
 import { Logo } from '@/shared/ui'
 import { cn } from '@/shared/lib/cn'
 import { NAV } from './nav-items'
@@ -9,8 +8,6 @@ import { UserMenu } from './user-menu'
 
 /** Authenticated frame: tonal sidebar on desktop, bottom tab bar on mobile. */
 export function AppShell({ children }: { children: ReactNode }) {
-  const main = useRef<HTMLElement>(null)
-  useScrollDirection(main)
   return (
     <div className="h-dvh lg:grid lg:grid-cols-[15rem_1fr]">
       <aside className="hidden h-dvh flex-col gap-8 bg-surface-1 px-3 py-5 lg:flex">
@@ -26,7 +23,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <UserMenu compact />
           </div>
         </header>
-        <main ref={main} className="min-h-0 flex-1 overflow-y-auto">
+        <main className="min-h-0 flex-1 overflow-y-auto">
           <div className="page-pad w-full px-(--page-x) pb-28 pt-4 lg:py-10">{children}</div>
         </main>
       </div>

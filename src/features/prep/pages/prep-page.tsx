@@ -80,7 +80,7 @@ export function PrepPage() {
 
   return (
     <motion.div variants={stagger(0.05)} initial="initial" animate="animate" className="space-y-6">
-      <motion.header variants={fadeUp} className="page-header flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <motion.header variants={fadeUp} className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight text-fg">Interview prep</h1>
           <p className="text-[0.9375rem] text-fg-muted">Get ready for interviews the agent has lined up.</p>

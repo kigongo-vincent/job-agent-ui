@@ -20,7 +20,7 @@ export function ProfilePage() {
   const [tab, setTab] = useTab<ProfileTab>(['details', 'documents', 'preferences'], 'details')
   return (
     <motion.div variants={stagger(0.05)} initial="initial" animate="animate" className="grid gap-4">
-      <motion.header variants={fadeUp} className="page-header space-y-1">
+      <motion.header variants={fadeUp} className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight text-fg">Profile</h1>
         <p className="text-[0.9375rem] text-fg-muted">What the agent knows about you, the documents it can send, and the jobs it looks for.</p>
       </motion.header>

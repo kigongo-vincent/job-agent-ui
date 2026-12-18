@@ -41,7 +41,7 @@ export function JobsPage() {
 
   return (
     <div className="space-y-8">
-      <header className="page-header flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight text-fg">Jobs</h1>
           <p className="text-[0.9375rem] text-fg-muted">Best fits first. Open a job to see the full posting and the company.</p>

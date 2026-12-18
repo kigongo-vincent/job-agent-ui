@@ -17,6 +17,7 @@ import {
 } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { env } from '@/config/env'
+import { AgentLine } from '@/features/agent'
 import { cn } from '@/shared/lib/cn'
 import { relativeTime, shortDate } from '@/shared/lib/format'
 import { toneText } from '@/shared/lib/tone'
@@ -94,6 +95,7 @@ function Details({ app: card }: { app: Application }) {
         ) : (
           <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
             <div className="min-w-0 space-y-6">
+              <AgentLine applicationId={card.id} />
               {card.stage === 'submitted' && card.sendsAt && <SendCountdown app={{ ...card, sendsAt: card.sendsAt }} />}
               {card.stage === 'draft' && card.channel !== 'manual' && (
                 <div className="flex flex-wrap items-center gap-3 rounded-lg bg-warning-soft p-3.5">

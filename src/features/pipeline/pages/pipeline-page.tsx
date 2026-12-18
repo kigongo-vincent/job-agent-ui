@@ -21,6 +21,7 @@ import { cn } from '@/shared/lib/cn'
 import { relativeTime } from '@/shared/lib/format'
 import { toneText } from '@/shared/lib/tone'
 import { useAddApplication, useApplications } from '../api/queries'
+import { AgentLine } from '@/features/agent'
 import { openDetails } from '../model/details-store'
 import { openDraft } from '../model/draft-store'
 import { STAGE_NAME, useAppActions } from '../model/use-app-actions'
@@ -40,7 +41,7 @@ export function PipelinePage() {
   return (
     // On desktop the page is exactly one screen tall, so the board fills what's left.
     <div className="flex flex-col gap-6 lg:h-[calc(100dvh-5rem)]">
-      <header className="page-header flex shrink-0 flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex shrink-0 flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight text-fg">Applications</h1>
           <p className="text-[0.9375rem] text-fg-muted">Every job you've applied to, from draft to offer.</p>
@@ -189,6 +190,7 @@ function Card({ app }: { app: Application }) {
           </div>
           <CardMenu app={app} />
         </div>
+        <AgentLine applicationId={app.id} />
 
         <div className="flex items-center justify-between gap-2">
           {app.stage === 'draft' && app.channel !== 'manual' ? (

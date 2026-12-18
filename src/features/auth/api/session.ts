@@ -55,6 +55,7 @@ export function useSignOut() {
       // Drop every cached query (and the persisted copy) for this user.
       qc.clear()
       qc.setQueryData(authKeys.session(), null)
+      sessionStorage.clear()
     },
   })
 }

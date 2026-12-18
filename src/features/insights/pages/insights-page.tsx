@@ -27,7 +27,7 @@ export function InsightsPage() {
 
   return (
     <div className="space-y-6">
-      <header className="page-header flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight text-fg">Insights</h1>
           <p className="text-[0.9375rem] text-fg-muted">What's working, and what to change.</p>

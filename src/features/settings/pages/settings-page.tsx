@@ -159,7 +159,7 @@ export function SettingsPage() {
 
   return (
     <motion.div variants={stagger(0.05)} initial="initial" animate="animate" className="grid gap-4">
-      <motion.header variants={fadeUp} className="page-header flex flex-wrap items-end justify-between gap-3">
+      <motion.header variants={fadeUp} className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight text-fg">Settings</h1>
           <p className="text-[0.9375rem] text-fg-muted">How much the agent does for you, and how it reaches you.</p>

@@ -2,7 +2,7 @@
 // for a short-lived token that can only reach files the user picks; the API
 // never hands its stored Google token to the page.
 
-export type PickerConfig = { clientId: string; apiKey: string; appId: string }
+export type PickerConfig = { clientId: string; apiKey: string; appId: string; loginHint: string }
 
 type TokenResponse = { access_token?: string; error?: string }
 type PickerDoc = { id: string }
@@ -18,7 +18,7 @@ type PickerBuilder = {
   build(): { setVisible(v: boolean): void }
 }
 type GoogleGlobal = {
-  accounts: { oauth2: { initTokenClient(o: { client_id: string; scope: string; callback: (r: TokenResponse) => void; error_callback?: (e: { type: string }) => void }): { requestAccessToken(o?: { prompt?: string }): void } } }
+  accounts: { oauth2: { initTokenClient(o: { client_id: string; scope: string; login_hint?: string; callback: (r: TokenResponse) => void; error_callback?: (e: { type: string }) => void }): { requestAccessToken(o?: { prompt?: string }): void } } }
   picker: {
     PickerBuilder: new () => PickerBuilder
     DocsView: new () => { setMimeTypes(m: string): unknown; setIncludeFolders(v: boolean): unknown }
@@ -59,18 +59,34 @@ const MIME_TYPES = [
   'application/vnd.google-apps.document',
 ].join(',')
 
-let token: { value: string; expires: number } | null = null
+// Kept for the session (not just this page), so a reload doesn't send people
+// back through Google. It only reaches files the user picks or Njia made.
+const TOKEN_KEY = 'njia.drive-token'
+type Saved = { value: string; expires: number; hint: string }
 
-function accessToken(google: GoogleGlobal, clientId: string) {
-  if (token && token.expires > Date.now()) return Promise.resolve(token.value)
+function savedToken(hint: string) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(TOKEN_KEY) ?? 'null') as Saved | null
+    return saved && saved.hint === hint && saved.expires > Date.now() ? saved.value : null
+  } catch {
+    return null
+  }
+}
+
+function accessToken(google: GoogleGlobal, config: PickerConfig) {
+  const saved = savedToken(config.loginHint)
+  if (saved) return Promise.resolve(saved)
   return new Promise<string>((resolve, reject) => {
     google.accounts.oauth2
       .initTokenClient({
-        client_id: clientId,
+        client_id: config.clientId,
         scope: 'https://www.googleapis.com/auth/drive.file',
+        // Same account as the one signed in: Google skips its account chooser and,
+        // since Drive was already allowed in Connections, its consent screen too.
+        login_hint: config.loginHint,
         callback: (r) => {
           if (!r.access_token) return reject(new Error(r.error ?? 'Google didn’t allow Drive access.'))
-          token = { value: r.access_token, expires: Date.now() + 50 * 60_000 }
+          sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ value: r.access_token, expires: Date.now() + 50 * 60_000, hint: config.loginHint } satisfies Saved))
           resolve(r.access_token)
         },
         error_callback: (e) => reject(new Error(e.type === 'popup_closed' ? 'cancelled' : 'Google didn’t open. Allow pop-ups for this site and try again.')),
@@ -84,7 +100,7 @@ export async function pickFromDrive(config: PickerConfig, title: string): Promis
   await Promise.all([script('https://accounts.google.com/gsi/client'), script('https://apis.google.com/js/api.js')])
   await new Promise<void>((resolve) => window.gapi!.load('picker', resolve))
   const google = window.google!
-  const oauth = await accessToken(google, config.clientId)
+  const oauth = await accessToken(google, config)
 
   return new Promise<string[]>((resolve) => {
     const view = new google.picker.DocsView()
