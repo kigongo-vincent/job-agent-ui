@@ -31,6 +31,7 @@ import { STAGE_NAME, useAppActions } from '../model/use-app-actions'
 import { toast } from '@/shared/lib/toast'
 import { useNavigate } from '@tanstack/react-router'
 import { STAGES, type Application, type Stage } from '../api/types'
+import { SendCountdown } from '../components/send-countdown'
 
 const STAGE: Record<Stage, { label: string; tone: Tone; icon: ReactNode }> = {
   draft: { label: 'Needs you', tone: 'warning', icon: <HandWaving /> },
@@ -200,8 +201,10 @@ function Card({ app }: { app: Application }) {
             <Badge tone={needsYou ? 'warning' : 'success'} className="min-w-0 truncate">
               <HandWaving className="size-3.5 shrink-0" /> {needsYou ? `${app.missing} left` : 'Ready to send'}
             </Badge>
-          ) : app.detail ? (
-            <Badge className="min-w-0 truncate">{app.detail}</Badge>
+          ) : app.detail && !app.sendsAt ? (
+            <Badge tone={app.detail === 'Sent from Gmail' ? 'success' : 'neutral'} className="min-w-0 truncate">
+              {app.detail}
+            </Badge>
           ) : (
             <span />
           )}
@@ -210,6 +213,7 @@ function Card({ app }: { app: Application }) {
             {relativeTime(app.updatedAt)}
           </span>
         </div>
+        {app.stage === 'submitted' && app.sendsAt && <SendCountdown app={{ ...app, sendsAt: app.sendsAt }} />}
         {app.stage === 'draft' && app.channel !== 'manual' && (
           <div className="flex items-center gap-2 rounded-md bg-surface-1 py-1.5 pr-1.5 pl-3">
             <p className="min-w-0 flex-1 truncate text-xs text-fg-muted" title={app.needs ?? undefined}>

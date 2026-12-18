@@ -13,9 +13,25 @@ export const applicationsQuery = () =>
     queryKey: pipelineKeys.list(),
     queryFn: ({ signal }) => http.get<Application[]>('/applications', { signal }),
     meta: { persist: true },
+    // Sends, inbox replies and the agent change stages server-side: show the saved board instantly, but always re-check.
+    staleTime: 0,
+    // While an email waits in its undo window, check back so the card flips to "Sent from Gmail".
+    refetchInterval: (q) => (q.state.data?.some((a) => a.sendsAt) ? 15_000 : false),
   })
 
 export const useApplications = () => useQuery(applicationsQuery())
+
+/** Skip the undo window and send a queued email application now. */
+export function useSendNow() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => http.post<Application>(`/applications/${id}/send-now`),
+    onSuccess: (app) => {
+      qc.setQueryData<Application[]>(pipelineKeys.list(), (list) => list?.map((a) => (a.id === app.id ? app : a)))
+      window.setTimeout(() => void qc.invalidateQueries({ queryKey: pipelineKeys.list() }), 8_000)
+    },
+  })
+}
 
 export function useMoveApplication() {
   const qc = useQueryClient()
@@ -26,7 +42,7 @@ export function useMoveApplication() {
     onMutate: async ({ id, stage, detail = null }) => {
       await qc.cancelQueries({ queryKey: pipelineKeys.list() })
       const before = qc.getQueryData<Application[]>(pipelineKeys.list())
-      qc.setQueryData<Application[]>(pipelineKeys.list(), (list) => list?.map((a) => (a.id === id ? { ...a, stage, detail } : a)))
+      qc.setQueryData<Application[]>(pipelineKeys.list(), (list) => list?.map((a) => (a.id === id ? { ...a, stage, detail, sendsAt: stage === 'draft' ? null : a.sendsAt } : a)))
       return { before }
     },
     onError: (_e, _v, ctx) => qc.setQueryData(pipelineKeys.list(), ctx?.before),

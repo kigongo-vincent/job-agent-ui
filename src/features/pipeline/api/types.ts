@@ -19,6 +19,8 @@ export type Application = {
   /** Finer status shown on the card, e.g. "Assessment" or "Ghosted". */
   detail: string | null
   channel: 'email' | 'form' | 'ats' | 'manual'
+  /** When a queued email application goes out from Gmail; null once it's sent or for other channels. */
+  sendsAt?: string | null
   /** Things still needed before a draft can be sent (answers + documents); only for drafts. */
   missing: number
   /** Short summary of what's missing, e.g. "2 questions · Transcript, National ID". */
