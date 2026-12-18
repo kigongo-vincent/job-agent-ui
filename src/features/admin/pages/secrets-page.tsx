@@ -1,6 +1,6 @@
 import { Key, Plus } from '@phosphor-icons/react'
 import { useState } from 'react'
-import { Badge, Button, Field, Input, Skeleton } from '@/shared/ui'
+import { Badge, Button, Field, FieldAction, Input, Skeleton } from '@/shared/ui'
 import { confirm } from '@/shared/lib/confirm'
 import { relativeTime } from '@/shared/lib/format'
 import { toast } from '@/shared/lib/toast'
@@ -103,7 +103,7 @@ function SecretRow({ secret }: { secret: SecretState }) {
             if (value.trim()) submit()
           }}
         >
-          <Input autoFocus type="password" autoComplete="off" aria-label={`New value for ${secret.name}`} placeholder="Paste the new value" value={value} onChange={(e) => setValue(e.target.value)} className="sm:flex-1" />
+          <Input autoFocus type="password" autoComplete="new-password" data-1p-ignore aria-label={`New value for ${secret.name}`} placeholder="Paste the new value" value={value} onChange={(e) => setValue(e.target.value)} className="sm:flex-1" />
           <Button type="submit" loading={save.isPending} disabled={!value.trim()}>
             Save
           </Button>
@@ -123,7 +123,7 @@ function AddSecret({ taken }: { taken: string[] }) {
   return (
     <Panel title="Add a secret" sub="For integrations you wire up later. App code reads it by name.">
       <form
-        className="grid gap-4 sm:grid-cols-[1fr_1.4fr_auto] sm:items-end"
+        className="grid gap-4 sm:grid-cols-[1fr_1.4fr_auto] sm:items-start"
         onSubmit={(e) => {
           e.preventDefault()
           save.mutate(
@@ -140,14 +140,16 @@ function AddSecret({ taken }: { taken: string[] }) {
         }}
       >
         <Field label="Name" error={nameError}>
-          <Input value={name} placeholder="SLACK_WEBHOOK_URL" onChange={(e) => setName(e.target.value.toUpperCase())} className="font-mono" />
+          <Input value={name} name="secret-name" autoComplete="off" spellCheck={false} data-1p-ignore placeholder="SLACK_WEBHOOK_URL" onChange={(e) => setName(e.target.value.toUpperCase())} className="font-mono" />
         </Field>
         <Field label="Value">
-          <Input type="password" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)} />
+          <Input type="password" autoComplete="new-password" data-1p-ignore value={value} onChange={(e) => setValue(e.target.value)} />
         </Field>
-        <Button type="submit" leading={<Plus />} loading={save.isPending} disabled={!upper || !!nameError || !value.trim()}>
-          Add
-        </Button>
+        <FieldAction>
+          <Button type="submit" leading={<Plus />} loading={save.isPending} disabled={!upper || !!nameError || !value.trim()}>
+            Add
+          </Button>
+        </FieldAction>
       </form>
     </Panel>
   )

@@ -99,7 +99,7 @@ export function AIProviderPanel({ provider }: { provider: AIProvider }) {
           <Input value={form.model} placeholder={openai ? 'llama-3.3-70b-versatile' : 'claude-opus-5-5'} onChange={(e) => set({ model: e.target.value })} />
         </Field>
         <Field label="API key" hint={`${KEY_SOURCE[form.provider === provider.name ? provider.keySource : '']}${form.provider === provider.name && provider.keyHint ? ` · ${provider.keyHint}` : ''}. Leave empty to keep it.`}>
-          <Input type="password" autoComplete="off" value={form.apiKey} placeholder={openai ? 'Not needed for a local Ollama' : 'sk-ant-…'} onChange={(e) => set({ apiKey: e.target.value })} />
+          <Input type="password" autoComplete="new-password" data-1p-ignore value={form.apiKey} placeholder={openai ? 'Not needed for a local Ollama' : 'sk-ant-…'} onChange={(e) => set({ apiKey: e.target.value })} />
         </Field>
         {openai && (
           <>
