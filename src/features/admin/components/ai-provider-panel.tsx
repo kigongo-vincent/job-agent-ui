@@ -66,20 +66,41 @@ export function AIProviderPanel({ provider }: { provider: AIProvider }) {
   const prices = { priceInput: Number(form.priceInput), priceOutput: Number(form.priceOutput) }
   const invalid = openai && (!LINK_RE.test(form.baseUrl.trim()) || !form.model.trim() || Number.isNaN(prices.priceInput) || Number.isNaN(prices.priceOutput))
 
-  const save = () =>
-    update.mutate(
-      { provider: form.provider, baseUrl: openai ? form.baseUrl.trim() : '', model: form.model.trim(), ...(openai ? prices : {}), ...(form.apiKey.trim() ? { apiKey: form.apiKey.trim() } : {}) },
-      {
-        onSuccess: () => {
-          set({ apiKey: '' })
-          setResult(null)
-          toast.success('AI setup saved')
-        },
-        onError: (e) => toast.error("Couldn't save that", { body: e.message }),
-      },
-    )
+  const payload = () => ({ provider: form.provider, baseUrl: openai ? form.baseUrl.trim() : '', model: form.model.trim(), ...(openai ? prices : {}), ...(form.apiKey.trim() ? { apiKey: form.apiKey.trim() } : {}) })
+  // Test checks the saved setup, so unsaved changes are saved first.
+  const dirty =
+    form.provider !== provider.name ||
+    (openai && form.baseUrl.trim() !== provider.baseUrl) ||
+    form.model.trim() !== provider.model ||
+    form.apiKey.trim() !== '' ||
+    (openai && (prices.priceInput !== provider.priceInput || prices.priceOutput !== provider.priceOutput))
 
-  const runTest = () => test.mutate(undefined, { onSuccess: setResult, onError: (e) => setResult({ ok: false, model: '', latencyMs: 0, error: e.message }) })
+  const save = () =>
+    update.mutate(payload(), {
+      onSuccess: () => {
+        set({ apiKey: '' })
+        setResult(null)
+        toast.success('AI setup saved')
+      },
+      onError: (e) => toast.error("Couldn't save that", { body: e.message }),
+    })
+
+  const [testing, setTesting] = useState(false)
+  const runTest = async () => {
+    setResult(null)
+    setTesting(true)
+    try {
+      if (dirty) {
+        await update.mutateAsync(payload())
+        set({ apiKey: '' })
+      }
+      setResult(await test.mutateAsync())
+    } catch (e) {
+      setResult({ ok: false, model: '', latencyMs: 0, error: e instanceof Error ? e.message : String(e) })
+    } finally {
+      setTesting(false)
+    }
+  }
   const keyNote = savedKey ? `${KEY_SOURCE[provider.keySource]}${provider.keyHint ? ` · ${provider.keyHint}` : ''}. Leave empty to keep it.` : openai ? 'Not needed for a local Ollama.' : 'From console.anthropic.com → API keys.'
 
   return (
@@ -147,8 +168,8 @@ export function AIProviderPanel({ provider }: { provider: AIProvider }) {
         <Button loading={update.isPending} disabled={invalid} onClick={save}>
           Save
         </Button>
-        <Button variant="secondary" leading={<Lightning />} loading={test.isPending} disabled={!provider.ready} onClick={runTest}>
-          Test connection
+        <Button variant="secondary" leading={<Lightning />} loading={testing} disabled={dirty ? invalid : !provider.ready} onClick={runTest}>
+          {dirty ? 'Save and test' : 'Test connection'}
         </Button>
         {result && (
           <p className={cn('flex items-center gap-1.5 text-sm', result.ok ? 'text-success-fg' : 'text-danger-fg')} role="status">
