@@ -18,5 +18,5 @@ export function OnboardingRoute() {
       }),
     [navigate],
   )
-  return <OnboardingPage step={step} onStepChange={onStepChange} onFinished={() => navigate({ to: '/' })} />
+  return <OnboardingPage step={step} onStepChange={onStepChange} onFinished={() => navigate({ to: '/' })} onSignedOut={() => navigate({ to: '/sign-in' })} />
 }

@@ -4,6 +4,7 @@ import { Skeleton } from '@/shared/ui'
 import { useOnboardingState } from '../api/queries'
 import type { OnboardingStep } from '../api/types'
 import { OnboardingLayout } from '../components/onboarding-layout'
+import { AccountRow } from '../components/sign-out-button'
 import { canVisit, prevStep } from '../model/steps'
 import { AutonomyStep } from '../steps/autonomy-step'
 import { ConnectStep } from '../steps/connect-step'
@@ -19,13 +20,14 @@ type Props = {
   step?: OnboardingStep
   onStepChange: (step: OnboardingStep, opts?: { replace?: boolean }) => void
   onFinished: () => void
+  onSignedOut: () => void
 }
 
 /**
  * Routing-agnostic: the app's router passes the URL step in and receives step
  * changes out, so this feature never imports route definitions.
  */
-export function OnboardingPage({ step, onStepChange, onFinished }: Props) {
+export function OnboardingPage({ step, onStepChange, onFinished, onSignedOut }: Props) {
   const { data: state, isPending, isError, error, refetch } = useOnboardingState()
 
   const reached = state?.step ?? 'cv'
@@ -46,6 +48,7 @@ export function OnboardingPage({ step, onStepChange, onFinished }: Props) {
           <button className="text-sm font-semibold text-primary-ink" onClick={() => refetch()}>
             Try again
           </button>
+          <AccountRow onSignedOut={onSignedOut} />
         </div>
       </div>
     )
@@ -59,7 +62,7 @@ export function OnboardingPage({ step, onStepChange, onFinished }: Props) {
   }
 
   return (
-    <OnboardingLayout active={active} reached={reached} completed={state.completed} onSelect={(s) => onStepChange(s)}>
+    <OnboardingLayout active={active} reached={reached} completed={state.completed} onSelect={(s) => onStepChange(s)} onSignedOut={onSignedOut}>
       <AnimatePresence mode="wait">
         {active === 'cv' && <CvStep key="cv" {...props} onBack={undefined} />}
         {active === 'profile' && <ProfileStep key="profile" {...props} />}
