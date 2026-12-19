@@ -1,10 +1,10 @@
-import { Briefcase, DotsThree, GraduationCap, LinkSimple, PencilSimple, Plus, Trash, X } from '@phosphor-icons/react'
+import { Briefcase, DotsThree, FileText, GraduationCap, LinkSimple, PencilSimple, Plus, Trash, X } from '@phosphor-icons/react'
 import { useState } from 'react'
 import type { Education, Experience } from '@/features/onboarding'
 import { confirm } from '@/shared/lib/confirm'
 import { toast } from '@/shared/lib/toast'
 import { Button, EmptyState, Field, Input, Menu, MenuItem, Modal, Skeleton, TagInput, Textarea } from '@/shared/ui'
-import { useProfile, useSaveProfile } from '../api/queries'
+import { useProfile, useReadCv, useSaveProfile } from '../api/queries'
 import type { Profile } from '../api/types'
 import { SaveBar } from './save-bar'
 import { Section } from './section'
@@ -23,10 +23,20 @@ export function DetailsTab() {
 function Editor({ saved }: { saved: Profile }) {
   const [p, setP] = useState(saved)
   const save = useSaveProfile()
+  const readCv = useReadCv()
   const dirty = JSON.stringify(p) !== JSON.stringify(saved)
   const set = <K extends keyof Profile>(k: K, v: Profile[K]) => setP((x) => ({ ...x, [k]: v }))
   const [editingExp, setEditingExp] = useState<Experience | null>(null)
   const [editingEdu, setEditingEdu] = useState<Education | null>(null)
+
+  const fillFromCv = () =>
+    readCv.mutate(undefined, {
+      onSuccess: (read) => {
+        setP({ ...read, summary: read.summary.slice(0, 600) })
+        toast.success('Filled in from your CV', { body: 'Check the details below, then save.' })
+      },
+      onError: (e) => toast.error('Couldn’t read your CV', { body: e.message }),
+    })
 
   const onSave = () => {
     if (p.fullName.trim().length < 2) return void toast.error('Add your name', { body: 'Employers need it on every application.' })
@@ -40,7 +50,15 @@ function Editor({ saved }: { saved: Profile }) {
 
   return (
     <>
-      <Section title="About you" sub="Shown at the top of applications and used to write cover notes.">
+      <Section
+        title="About you"
+        sub="Shown at the top of applications and used to write cover notes."
+        aside={
+          <Button size="sm" variant="secondary" leading={<FileText />} loading={readCv.isPending} onClick={fillFromCv}>
+            Fill from my CV
+          </Button>
+        }
+      >
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Full name">
             <Input value={p.fullName} onChange={(e) => set('fullName', e.target.value)} autoComplete="name" />

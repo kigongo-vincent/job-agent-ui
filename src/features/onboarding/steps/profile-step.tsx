@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
+import { useReadCv } from '@/features/profile'
 import { Badge, Button, Field, Input, TagInput, Textarea } from '@/shared/ui'
 import { useSaveProfile } from '../api/mutations'
 import type { Education, Experience, Profile } from '../api/types'
@@ -44,7 +45,7 @@ export function ProfileStep({ state, onDone, onBack }: StepProps) {
   const [skills, setSkills] = useState(profile.skills.map((s) => s.name))
   const [experience, setExperience] = useState<Experience[]>(profile.experience)
   const [education, setEducation] = useState<Education[]>(profile.education)
-  const { register, handleSubmit, trigger, formState } = useForm<Form>({
+  const { register, handleSubmit, trigger, formState, reset } = useForm<Form>({
     resolver: zodResolver(schema),
     defaultValues: {
       fullName: profile.fullName,
@@ -56,7 +57,19 @@ export function ProfileStep({ state, onDone, onBack }: StepProps) {
     },
   })
   const e = formState.errors
-  const source = profile.source === 'cv' ? 'Read from your CV' : 'Built from your answers'
+  // The upload goes through even when reading it failed, so offer another try.
+  const readCv = useReadCv()
+  const unread = profile.source === 'cv' && !readCv.isSuccess && !profile.experience.length && !profile.education.length && !profile.skills.length
+  const readAgain = () =>
+    readCv.mutate(undefined, {
+      onSuccess: (p) => {
+        reset({ fullName: p.fullName, headline: p.headline, summary: p.summary.slice(0, 600), email: p.email, phone: p.phone, city: p.city })
+        setSkills(p.skills.map((s) => s.name))
+        setExperience(p.experience)
+        setEducation(p.education)
+      },
+    })
+  const source = unread ? 'Not read yet' : profile.source === 'cv' ? 'Read from your CV' : 'Built from your answers'
 
   const copy = {
     about: {
@@ -97,11 +110,11 @@ export function ProfileStep({ state, onDone, onBack }: StepProps) {
         handleSubmit((v) =>
           save.mutate(
             {
-              ...profile,
+              ...(readCv.data ?? profile),
               ...v,
               skills: skills.map(
                 (name) =>
-                  profile.skills.find((s) => s.name === name) ?? {
+                  (readCv.data ?? profile).skills.find((s) => s.name === name) ?? {
                     name,
                     years: null,
                   },
@@ -113,10 +126,18 @@ export function ProfileStep({ state, onDone, onBack }: StepProps) {
           ),
         )()
       }}
-      error={save.isError ? save.error.message : null}
+      error={save.error?.message ?? readCv.error?.message ?? null}
     >
       {parts.part === 'about' && (
         <>
+          {unread && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warning-soft p-3.5">
+              <p className="text-sm text-warning-fg">We couldn’t read your CV. Try again, or fill this in yourself.</p>
+              <Button type="button" size="sm" variant="secondary" loading={readCv.isPending} onClick={readAgain}>
+                Try again
+              </Button>
+            </div>
+          )}
           <Field label="Full name" error={e.fullName?.message}>
             <Input {...register('fullName')} />
           </Field>

@@ -25,6 +25,9 @@ export function useSaveProfile() {
   })
 }
 
+/** Reads the saved CV again. The result isn't saved: show it for the user to check first. */
+export const useReadCv = () => useMutation({ mutationKey: [...profileKeys.all, 'read-cv'], mutationFn: () => http.post<Profile>('/profile/cv-reading', undefined, { timeoutMs: 90_000 }) })
+
 export function useSavePreferences() {
   const qc = useQueryClient()
   return useMutation({
