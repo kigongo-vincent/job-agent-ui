@@ -284,3 +284,223 @@
     }
   }
 }
+
+/* ── Phones and tablets: behave like an app, not a page ──────────────── */
+
+:root {
+  /* How much of the screen the iOS keyboard covers: see shared/lib/keyboard.ts. */
+  --kb: 0px;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+  button,
+  a,
+  summary,
+  label,
+  [role='button'] {
+    touch-action: manipulation;
+  }
+  @media (width < 40rem) {
+    html {
+      font-size: 100%;
+    }
+  }
+  @media (pointer: coarse) {
+    /* Touch screens draw their own scroll indicator while you scroll. */
+    * {
+      scrollbar-width: none;
+    }
+    button,
+    summary,
+    [role='button'],
+    [role='radio'] {
+      -webkit-touch-callout: none;
+      user-select: none;
+    }
+    /* Touch has no hover, so anything tappable answers the finger instead. */
+    :is(a, button, summary, [role='button']):active {
+      opacity: 0.7;
+    }
+  }
+}
+
+/* iOS zooms into any field smaller than 16px. Unlayered, so it wins over text-sm. */
+@media (width < 40rem) {
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  textarea,
+  select {
+    font-size: 1rem;
+  }
+}
+
+@layer components {
+  /* Long text inside a grid wraps or truncates instead of widening the page. */
+  .grid > * {
+    min-width: 0;
+  }
+
+  /* Tables become cards on phones: the first cell is the heading, the rest "Label value" underneath. */
+  @media (width < 40rem) {
+    .records {
+      display: block;
+      min-width: 0;
+    }
+    .records > thead {
+      display: none;
+    }
+    .records > tbody {
+      display: grid;
+      gap: 0.25rem;
+    }
+    .records > tbody > tr {
+      position: relative;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.375rem 0.875rem;
+      padding: 0.875rem 0.75rem;
+      border-radius: var(--radius-md);
+    }
+    .records > tbody > tr:active {
+      background: var(--surface-2);
+    }
+    .records > tbody > tr > td {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      width: auto;
+      padding: 0;
+      font-size: 0.8125rem;
+    }
+    .records > tbody > tr > td:first-child {
+      display: block;
+      width: 100%;
+      font-size: 0.9375rem;
+    }
+    .records > tbody > tr > td[data-label]:not(:first-child, [data-label=''])::before {
+      content: attr(data-label);
+      color: var(--fg-subtle);
+    }
+    /* The row's menu sits in the corner. */
+    .records > tbody > tr:has(> td[data-label='']) > td:first-child {
+      padding-right: 3rem;
+    }
+    .records > tbody > tr > td[data-label=''] {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.25rem;
+    }
+  }
+
+  /* A small control that takes a finger-sized tap (parent must be positioned: add `relative`). */
+  @media (pointer: coarse) {
+    .hit::before {
+      content: '';
+      position: absolute;
+      inset: -0.625rem;
+    }
+  }
+
+  /* The buttons that end a form: full width and stacked on phones, main one first. */
+  .form-actions {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 0.5rem;
+  }
+  @media (width >= 40rem) {
+    .form-actions {
+      flex-direction: row;
+      align-items: center;
+      justify-content: flex-end;
+    }
+  }
+
+  .agent-line {
+    bottom: calc(3.5rem + env(safe-area-inset-bottom) + 0.5rem);
+  }
+  /* The tabs make room for the keyboard while you type. */
+  @media (pointer: coarse) {
+    :root:has(:is(textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'])):focus) :is(.tab-bar, .agent-line) {
+      display: none;
+    }
+  }
+
+  /* Bottom sheets slide from the edge they're attached to. */
+  @media (width < 40rem) {
+    .sheet[data-state='open'] {
+      animation: sheet-in 320ms var(--ease-soft);
+    }
+    .sheet[data-state='closed'] {
+      animation: sheet-out 220ms var(--ease-soft) forwards;
+    }
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+/* Moving between screens: see screenTransition in app/router.tsx. */
+@media (width < 64rem) {
+  .page-scroll {
+    view-transition-name: screen;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+  ::view-transition-group(screen) {
+    animation-duration: 280ms;
+    animation-timing-function: var(--ease-soft);
+  }
+  ::view-transition-old(screen),
+  ::view-transition-new(screen) {
+    animation-duration: 160ms;
+  }
+  html:active-view-transition-type(forward)::view-transition-new(screen) {
+    animation: screen-from-right 280ms var(--ease-soft);
+  }
+  html:active-view-transition-type(forward)::view-transition-old(screen) {
+    animation: screen-to-left 280ms var(--ease-soft);
+  }
+  html:active-view-transition-type(back)::view-transition-new(screen) {
+    animation: screen-from-left 280ms var(--ease-soft);
+  }
+  html:active-view-transition-type(back)::view-transition-old(screen) {
+    z-index: 1;
+    animation: screen-to-right 280ms var(--ease-soft);
+  }
+}
+@keyframes screen-from-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes screen-to-right {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes screen-from-left {
+  from {
+    transform: translateX(-30%);
+    opacity: 0.5;
+  }
+}
+@keyframes screen-to-left {
+  to {
+    transform: translateX(-30%);
+    opacity: 0.5;
+  }
+}

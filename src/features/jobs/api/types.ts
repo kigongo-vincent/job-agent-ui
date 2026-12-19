@@ -1,3 +1,5 @@
+import type { AdvertSection } from '@/shared/ui'
+
 export type JobChannel = 'email' | 'form' | 'ats'
 export type JobState = 'new' | 'saved' | 'applied' | 'skipped'
 export type JobFeedback = 'up' | 'down' | null
@@ -82,6 +84,10 @@ export type Company = {
 /** GET /jobs/:id: the full posting, fetched only when the user opens a job. */
 export type JobDetail = Job & {
   summary: string
+  /** The whole advert in its own sections; empty for jobs added by hand. */
+  sections: AdvertSection[]
+  /** The advert on the site it was found on. */
+  url: string | null
   responsibilities: string[]
   requirements: string[]
   benefits: string[]

@@ -107,8 +107,8 @@ export function AutonomyStep({ state, onDone, onBack }: StepProps) {
             />
             <ToggleRow
               icon={<TextAlignLeft />}
-              title="Fill application forms"
-              body="Greenhouse, Lever and company sites. Captchas come back to you."
+              title="Get web forms ready"
+              body="Your CV and letter are prepared. You finish on the employer’s site."
               checked={a.channels.forms}
               onChange={(v) => patch({ channels: { ...a.channels, forms: v } })}
             />

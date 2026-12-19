@@ -1,49 +1,50 @@
-import { Link } from '@tanstack/react-router'
+import { Briefcase, CaretLeft, Columns, House, NotePencil, UserCircle } from '@phosphor-icons/react'
+import { Link, useRouterState } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
-import { Logo } from '@/shared/ui'
-import { cn } from '@/shared/lib/cn'
-import { NAV } from './nav-items'
+import { useApplications } from '@/features/pipeline'
+import { Logo, PullToRefresh, TabBar } from '@/shared/ui'
 import { SideNav } from './side-nav'
 import { UserMenu } from './user-menu'
 
-/** Authenticated frame: tonal sidebar on desktop, bottom tab bar on mobile. */
+/** Screens reached from the You tab on phones. */
+const UNDER_YOU = ['/insights', '/profile', '/settings']
+
+/** Authenticated frame: sidebar on desktop, bottom tabs and full-height screens on phones. */
 export function AppShell({ children }: { children: ReactNode }) {
+  const path = useRouterState({ select: (s) => s.location.pathname })
+  const { data: applications } = useApplications()
+  const underYou = UNDER_YOU.some((p) => path.startsWith(p))
+  const at = (to: string) => path.startsWith(to)
+
   return (
-    <div className="h-dvh lg:grid lg:grid-cols-[15rem_1fr]">
+    <div className="flex h-dvh flex-col lg:grid lg:grid-cols-[15rem_1fr]">
       <aside className="hidden h-dvh flex-col gap-8 bg-surface-1 px-3 py-5 lg:flex">
         <Logo className="px-2" />
         <SideNav />
         <UserMenu />
       </aside>
 
-      <div className="flex h-dvh min-w-0 flex-col">
-        <header className="flex items-center justify-between px-5 py-3 lg:hidden">
-          <Logo />
-          <div className="w-11">
-            <UserMenu compact />
-          </div>
-        </header>
-        <main className="relative min-h-0 flex-1 overflow-y-auto">
-          <div className="page-pad w-full px-(--page-x) pb-28 pt-4 lg:py-10">{children}</div>
-        </main>
-      </div>
+      <PullToRefresh className="lg:h-dvh">
+        <div className="page-pad w-full px-(--page-x) pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-8 lg:py-10">
+          {underYou && (
+            <Link to="/you" className="-mt-2 mb-2 -ml-1.5 inline-flex h-10 items-center gap-1 pr-3 text-base font-medium text-primary-ink lg:hidden">
+              <CaretLeft weight="bold" className="size-4.5" /> You
+            </Link>
+          )}
+          {children}
+        </div>
+      </PullToRefresh>
 
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 bg-surface-1 px-2 pt-1.5 lg:hidden" style={{ paddingBottom: 'max(0.375rem, env(safe-area-inset-bottom))' }}>
-        <ul className="grid grid-cols-5">
-          {NAV.slice(0, 5).map(({ to, label, short, icon: Icon }) => (
-            <li key={to}>
-              <Link to={to} search={{}} activeOptions={{ exact: to === '/', includeSearch: false }} className="flex flex-col items-center gap-0.5 rounded-md py-1.5 text-xs font-medium text-fg-subtle">
-                {({ isActive }) => (
-                  <>
-                    <Icon className={cn('size-5', isActive && 'text-primary-ink')} />
-                    <span className={cn(isActive && 'text-fg')}>{short ?? label}</span>
-                  </>
-                )}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <TabBar
+        label="Main"
+        items={[
+          { to: '/', label: 'Today', icon: <House />, active: path === '/' },
+          { to: '/jobs', label: 'Jobs', icon: <Briefcase />, active: at('/jobs') },
+          { to: '/pipeline', label: 'Applications', icon: <Columns />, active: at('/pipeline'), attention: applications?.some((a) => a.stage === 'draft') },
+          { to: '/prep', label: 'Prep', icon: <NotePencil />, active: at('/prep') },
+          { to: '/you', label: 'You', icon: <UserCircle />, active: at('/you') || underYou },
+        ]}
+      />
     </div>
   )
 }

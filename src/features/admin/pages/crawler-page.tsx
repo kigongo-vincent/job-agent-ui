@@ -92,19 +92,19 @@ export function CrawlerPage() {
               ) : (
                 data.runs.map((r) => (
                   <Row key={r.id} onClick={() => setOpenRun(r.id)}>
-                    <td className="px-3 py-2.5">
+                    <td>
                       <span className="block text-sm font-medium text-fg">{r.source}</span>
                       <span className="block max-w-72 truncate text-xs text-fg-muted">{r.error ?? r.lastLine}</span>
                     </td>
-                    <td className="px-3 py-2.5">
+                    <td>
                       <RunBadge status={r.status} />
                     </td>
-                    <td className="px-3 py-2.5 text-sm tabular-nums text-fg">{r.found}</td>
-                    <td className="px-3 py-2.5 text-sm tabular-nums text-fg">{r.imported}</td>
-                    <td className="hidden px-3 py-2.5 text-sm text-fg-muted md:table-cell">
+                    <td className="text-sm tabular-nums text-fg">{r.found}</td>
+                    <td className="text-sm tabular-nums text-fg">{r.imported}</td>
+                    <td className="hidden text-sm text-fg-muted md:table-cell">
                       {relativeTime(r.createdAt)} · {TRIGGER[r.trigger]}
                     </td>
-                    <td className="hidden px-3 py-2.5 text-sm tabular-nums text-fg-muted md:table-cell">{duration(r)}</td>
+                    <td className="hidden text-sm tabular-nums text-fg-muted md:table-cell">{duration(r)}</td>
                   </Row>
                 ))
               )}
@@ -144,7 +144,7 @@ function SourceRow({ source: s, paused, onRun, starting, onOpen }: { source: Cra
 
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-md bg-surface-2 px-4 py-3.5">
-      <button type="button" className="min-w-0 flex-1 text-left" onClick={() => last && onOpen(last.id)} disabled={!last}>
+      <button type="button" className="min-w-0 flex-1 text-left max-sm:basis-full" onClick={() => last && onOpen(last.id)} disabled={!last}>
         <span className="flex items-center gap-2">
           <span className="text-sm font-semibold text-fg">{s.name}</span>
           {last && <RunBadge status={last.status} />}
@@ -161,7 +161,7 @@ function SourceRow({ source: s, paused, onRun, starting, onOpen }: { source: Cra
                 .join(' · ')}
         </span>
       </button>
-      <div className="w-36">
+      <div className="w-36 max-sm:flex-1">
         <Select id={`every-${s.name}`} aria-describedby={undefined} value={String(s.everyHours)} onChange={(v) => save({ everyHours: Number(v) })} options={EVERY} />
       </div>
       <Switch label={`Crawl ${s.name} on schedule`} checked={s.enabled} onCheckedChange={(enabled) => save({ enabled })} />

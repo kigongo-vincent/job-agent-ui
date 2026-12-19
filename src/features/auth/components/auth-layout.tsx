@@ -41,7 +41,7 @@ export function AuthLayout({ icon, title, subtitle, children, aside }: Props) {
         </Photo>
       </div>
 
-      <section className="flex flex-col px-6 py-8 sm:px-12 lg:px-16">
+      <section className="flex flex-col px-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-12 lg:px-16">
         <Link to="/sign-in" className="self-start rounded-md" aria-label="Njia home">
           <Logo />
         </Link>

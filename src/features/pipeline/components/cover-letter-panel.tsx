@@ -17,7 +17,7 @@ const TONES: { value: CoverLetterTone; label: string }[] = [
 
 const SOURCE = {
   ai: { label: 'Written by AI', tone: 'primary' },
-  template: { label: 'From your profile', tone: 'neutral' },
+  template: { label: 'Formal template', tone: 'neutral' },
   edited: { label: 'Edited by you', tone: 'success' },
 } as const
 
@@ -30,7 +30,7 @@ export function CoverLetterPanel({ app, draft, onChange }: { app: Application; d
   const write = useWriteCoverLetter()
   const edit = useEditCoverLetter()
   const remove = useRemoveCoverLetter()
-  const [tone, setTone] = useState<CoverLetterTone>(letter?.tone ?? 'warm')
+  const [tone, setTone] = useState<CoverLetterTone>(letter?.tone ?? 'formal')
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState(letter?.text ?? '')
 
@@ -87,7 +87,7 @@ export function CoverLetterPanel({ app, draft, onChange }: { app: Application; d
           </h3>
           <p className="text-sm text-fg-muted">{letter ? 'Attached as a PDF. This is the page they’ll open.' : `Written for ${app.title} at ${app.company} from your profile — nothing invented.`}</p>
         </div>
-        <Segmented label="Letter tone" options={TONES} value={tone} onChange={setTone} />
+        <Segmented label="Letter tone" options={TONES} value={tone} onChange={setTone} className="max-sm:flex max-sm:w-full" />
       </div>
 
       <AnimatePresence mode="wait" initial={false}>
@@ -162,7 +162,7 @@ export function CoverLetterPanel({ app, draft, onChange }: { app: Application; d
 }
 
 function Paper({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto w-full max-w-2xl rounded-md bg-surface-1 px-7 py-8 sm:px-10 sm:py-10">{children}</div>
+  return <div className="mx-auto w-full max-w-2xl rounded-md bg-surface-1 px-5 py-6 sm:px-10 sm:py-10">{children}</div>
 }
 
 /** Mirrors the PDF's layout: name, headline, contact, date, recipient, body. */
@@ -198,7 +198,8 @@ function LetterPage({ letter, company }: { letter: CoverLetter; company: string 
           ))}
         </div>
         <p className="mt-6 flex items-center gap-1.5 text-xs text-fg-subtle">
-          <PencilSimple className="size-3.5" /> Click the letter to edit it
+          <PencilSimple className="size-3.5" /> <span className="pointer-coarse:hidden">Click</span>
+          <span className="hidden pointer-coarse:inline">Tap</span> the letter to edit it
         </p>
       </div>
     </Paper>

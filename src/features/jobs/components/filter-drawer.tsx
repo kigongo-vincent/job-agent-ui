@@ -60,8 +60,8 @@ export function FilterDrawer({ value, onApply }: { value: JobSearch; onApply: (s
       title="Filters"
       description="Narrow the jobs list."
       trigger={
-        <Button variant="secondary" leading={<Faders />} className="shrink-0">
-          Filters
+        <Button variant="secondary" leading={<Faders />} aria-label="Filters" className="shrink-0 max-sm:px-3.5">
+          <span className="max-sm:hidden">Filters</span>
           {count > 0 && <span className="min-w-5 rounded-sm bg-primary px-1.5 text-xs leading-5 tabular-nums text-primary-fg">{count}</span>}
         </Button>
       }

@@ -104,16 +104,16 @@ export function AIPage() {
               ) : (
                 data.calls.map((c) => (
                   <Row key={c.id}>
-                    <td className="px-3 py-2.5 text-sm text-fg-muted">{relativeTime(c.createdAt)}</td>
-                    <td className="px-3 py-2.5 text-sm text-fg">{c.userName ?? 'Deleted account'}</td>
-                    <td className="px-3 py-2.5 text-sm text-fg">
+                    <td className="text-sm text-fg-muted">{relativeTime(c.createdAt)}</td>
+                    <td className="text-sm text-fg">{c.userName ?? 'Deleted account'}</td>
+                    <td className="text-sm text-fg">
                       {data.settings.features.find((f) => f.key === c.feature)?.label ?? c.feature}
                       <span className="block text-xs text-fg-muted">{c.model}</span>
                     </td>
-                    <td className="hidden px-3 py-2.5 text-sm tabular-nums text-fg-muted md:table-cell">
+                    <td className="hidden text-sm tabular-nums text-fg-muted md:table-cell">
                       {count(c.inputTokens)} in · {count(c.outputTokens)} out
                     </td>
-                    <td className="px-3 py-2.5 text-sm tabular-nums text-fg">{usd(c.costMicros)}</td>
+                    <td className="text-sm tabular-nums text-fg">{usd(c.costMicros)}</td>
                   </Row>
                 ))
               )}
@@ -186,11 +186,11 @@ function People({ state }: { state: AIState }) {
             ]
             return (
               <Row key={u.id}>
-                <td className="px-3 py-2.5">
+                <td>
                   <span className="block text-sm font-medium text-fg">{u.name}</span>
                   <span className="block truncate text-xs text-fg-muted">{u.email}</span>
                 </td>
-                <td className="px-3 py-2.5">
+                <td>
                   <span className="flex items-center gap-2 text-sm tabular-nums text-fg">
                     {usd(u.spentMicros)}
                     {u.capCents === 0 ? <Badge>AI off</Badge> : share >= 1 && <Badge tone="warning">At cap</Badge>}
@@ -199,9 +199,9 @@ function People({ state }: { state: AIState }) {
                     <span className={cn('block h-full rounded-full', share >= 1 ? 'bg-warning' : 'bg-primary')} style={{ width: `${share * 100}%` }} />
                   </span>
                 </td>
-                <td className="hidden px-3 py-2.5 text-sm tabular-nums text-fg-muted md:table-cell">{count(u.calls)}</td>
-                <td className="hidden px-3 py-2.5 text-sm text-fg-muted md:table-cell">{u.lastUsedAt ? relativeTime(u.lastUsedAt) : 'Never'}</td>
-                <td className="w-44 px-3 py-2.5">
+                <td className="hidden text-sm tabular-nums text-fg-muted md:table-cell">{count(u.calls)}</td>
+                <td className="hidden text-sm text-fg-muted md:table-cell">{u.lastUsedAt ? relativeTime(u.lastUsedAt) : 'Never'}</td>
+                <td className="w-44 max-sm:w-full">
                   <Select id={`cap-${u.id}`} value={u.customCap ? String(u.capCents) : 'default'} onChange={(v) => change(u.id, u.name, v)} options={options} />
                 </td>
               </Row>

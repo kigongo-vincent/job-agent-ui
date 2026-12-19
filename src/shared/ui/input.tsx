@@ -13,11 +13,11 @@ type InputProps = InputHTMLAttributes<HTMLInputElement> & {
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ className, leading, trailing, ...props }, ref) {
-  if (!leading && !trailing) return <input ref={ref} className={cn(control, 'h-10 px-3.5 text-sm', className)} {...props} />
+  if (!leading && !trailing) return <input ref={ref} className={cn(control, 'h-10 px-3.5 text-sm max-sm:h-11', className)} {...props} />
   return (
     <div className="relative flex items-center">
       {leading && <span className="pointer-events-none absolute left-3.5 text-fg-subtle">{leading}</span>}
-      <input ref={ref} className={cn(control, 'h-10 text-sm', leading ? 'pl-10' : 'pl-3.5', trailing ? 'pr-11' : 'pr-3.5', className)} {...props} />
+      <input ref={ref} className={cn(control, 'h-10 text-sm max-sm:h-11', leading ? 'pl-10' : 'pl-3.5', trailing ? 'pr-11' : 'pr-3.5', className)} {...props} />
       {trailing && <span className="absolute right-3 text-fg-subtle">{trailing}</span>}
     </div>
   )

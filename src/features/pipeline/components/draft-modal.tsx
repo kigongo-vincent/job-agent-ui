@@ -1,4 +1,4 @@
-import { ArrowRight, CaretDown, CheckCircle, Circle, FileText, PaperPlaneTilt, Paperclip, PencilSimple, Question, WarningCircle } from '@phosphor-icons/react'
+import { ArrowRight, ArrowSquareOut, CaretDown, CheckCircle, Circle, FileText, PaperPlaneTilt, Paperclip, PencilSimple, Question, WarningCircle } from '@phosphor-icons/react'
 import { useRef, useState } from 'react'
 import { useSession } from '@/features/auth'
 import { DOC_META, UploadButton, useDocuments, type DocumentFile } from '@/features/profile'
@@ -11,8 +11,8 @@ import { CoverLetterPanel } from './cover-letter-panel'
 
 const CHANNEL = {
   email: 'Sent by email from your Gmail',
-  form: 'Submitted through the company’s form',
-  ats: 'Submitted through their hiring system',
+  form: 'You apply on their site',
+  ats: 'You apply on their site',
   manual: 'Added by you',
 } as const
 
@@ -48,6 +48,7 @@ export function DraftModal({ app, open, onOpenChange }: { app: Application | nul
 
 function Body({ app, draft, onDone }: { app: Application; draft: Draft; onDone: () => void }) {
   const docs = useDocuments()
+  const byEmail = draft.channel === 'email'
   const save = useSaveDraft()
   const send = useSendDraft()
   const move = useMoveApplication()
@@ -120,7 +121,7 @@ function Body({ app, draft, onDone }: { app: Application; draft: Draft; onDone: 
       {
         onSuccess: () => {
           onDone()
-          toast.success(`Application sent to ${app.company}`, {
+          toast.success(byEmail ? `Application to ${app.company} is on its way` : `Marked as applied to ${app.company}`, {
             body: app.title,
             action: {
               label: 'Undo',
@@ -135,10 +136,10 @@ function Body({ app, draft, onDone }: { app: Application; draft: Draft; onDone: 
   return (
     <div className="space-y-7 pb-2">
       {/* Why it stopped */}
-      <div className="flex gap-3 rounded-lg bg-warning-soft p-4 text-sm">
-        <WarningCircle className="mt-0.5 size-5 shrink-0 text-warning-fg" weight="regular" />
+      <div className={cn('flex gap-3 rounded-lg p-4 text-sm', left > 0 ? 'bg-warning-soft' : 'bg-surface-2')}>
+        <WarningCircle className={cn('mt-0.5 size-5 shrink-0', left > 0 ? 'text-warning-fg' : 'text-fg-muted')} weight="regular" />
         <div className="space-y-1">
-          <p className="font-medium text-fg">Why the agent stopped</p>
+          <p className="font-medium text-fg">Why it’s waiting for you</p>
           <p className="leading-relaxed text-fg-muted">{draft.reason}</p>
         </div>
       </div>
@@ -146,7 +147,7 @@ function Body({ app, draft, onDone }: { app: Application; draft: Draft; onDone: 
       {/* What's left: every missing item by name, each one jumps to its field. */}
       <div className="space-y-3 rounded-lg bg-surface-2 p-4">
         <div className="flex items-baseline justify-between text-sm">
-          <span className="font-medium text-fg">{left === 0 ? 'Everything’s ready to send' : `Still needed before it can go (${left})`}</span>
+          <span className="font-medium text-fg">{left === 0 ? byEmail ? 'Everything’s ready to send' : 'Everything’s ready to use' : `Still needed before it can go (${left})`}</span>
           <span className="tabular-nums text-fg-muted">
             {total - left} of {total} done
           </span>
@@ -258,7 +259,7 @@ function Body({ app, draft, onDone }: { app: Application; draft: Draft; onDone: 
                 key={req.id}
                 id={`need-d-${req.id}`}
                 className={cn(
-                  'flex scroll-mt-24 flex-wrap items-center gap-3 rounded-lg px-3.5 py-3 transition-colors duration-500',
+                  'flex scroll-mt-24 flex-wrap items-center max-sm:[&>button]:flex-1 gap-3 rounded-lg px-3.5 py-3 transition-colors duration-500',
                   file || !req.required ? 'bg-surface-2' : 'bg-warning-soft',
                   flash === `d-${req.id}` && 'bg-primary-soft',
                 )}
@@ -271,7 +272,7 @@ function Body({ app, draft, onDone }: { app: Application; draft: Draft; onDone: 
                 >
                   {file ? <CheckCircle className="size-5" weight="regular" /> : <Icon className="size-5" weight="regular" />}
                 </span>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-sm:basis-[70%]">
                   <p className="flex items-center gap-2 text-sm font-medium text-fg">
                     {req.label}
                     {!req.required && <span className="text-xs font-normal text-fg-subtle">Optional</span>}
@@ -349,12 +350,25 @@ function Body({ app, draft, onDone }: { app: Application; draft: Draft; onDone: 
       )}
 
       {/* Actions: in the body so they scroll with the form on phones. */}
-      <div className="sticky bottom-0 -mx-6 flex flex-wrap items-center gap-3 bg-surface-1 px-6 pt-4 pb-1">
-        <p className="flex-1 text-xs text-fg-muted">{CHANNEL[draft.channel]}</p>
-        <Button variant="secondary" onClick={onSave} loading={save.isPending}>
+      <div className="sticky -bottom-8 -mx-5 flex flex-wrap items-center gap-3 bg-surface-1 px-5 py-4 max-sm:bottom-[calc(-1*max(1.25rem,env(safe-area-inset-bottom)))] max-sm:gap-2 max-sm:[&>*]:flex-1 sm:-mx-6 sm:px-6">
+        <p className="flex-1 text-xs text-fg-muted max-sm:hidden">{CHANNEL[draft.channel]}</p>
+        <Button variant="secondary" className={cn(left === 0 && !byEmail && 'max-sm:hidden')} onClick={onSave} loading={save.isPending}>
           Save for later
         </Button>
-        {left === 0 ? (
+        {left === 0 && !byEmail ? (
+          <>
+            <Button variant={draft.applyUrl ? 'secondary' : 'primary'} onClick={onSend} loading={send.isPending} leading={<CheckCircle weight="regular" />}>
+              I’ve applied
+            </Button>
+            {draft.applyUrl && (
+              <Button asChild>
+                <a href={draft.applyUrl} target="_blank" rel="noreferrer">
+                  Apply on their site <ArrowSquareOut weight="bold" className="size-4" />
+                </a>
+              </Button>
+            )}
+          </>
+        ) : left === 0 ? (
           <Button onClick={onSend} loading={send.isPending} leading={<PaperPlaneTilt weight="regular" />}>
             Send application
           </Button>
@@ -447,7 +461,7 @@ function EmailPreview({
           rows={Math.max(6, message.split('\n').length + 1)}
           className="block w-full resize-none bg-transparent text-[0.9375rem] leading-7 text-fg outline-none"
         />
-        <PencilSimple aria-hidden className="absolute right-4 top-4 size-4 text-fg-subtle opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-0" />
+        <PencilSimple aria-hidden className="absolute right-4 top-4 size-4 text-fg-subtle opacity-0 transition-opacity group-focus-within:opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100" />
       </label>
 
       <div className="space-y-2.5 bg-surface-1 px-5 pb-5">

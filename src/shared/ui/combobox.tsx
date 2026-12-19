@@ -1,6 +1,7 @@
 import * as P from '@radix-ui/react-popover'
 import { CaretUpDown, Check, MagnifyingGlass } from '@phosphor-icons/react'
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { isPhone } from '@/shared/hooks/use-phone'
 import { cn } from '@/shared/lib/cn'
 
 export type ComboOption = { value: string; label: string; hint?: string }
@@ -77,7 +78,7 @@ export function Combobox({
       <P.Trigger
         id={id}
         aria-label={ariaLabel}
-        className="flex h-10 w-full items-center gap-2 rounded-md bg-surface-2 px-3.5 text-left text-sm text-fg transition-colors hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-focus data-[state=open]:bg-surface-3"
+        className="flex h-10 w-full items-center max-sm:h-11 gap-2 rounded-md bg-surface-2 px-3.5 text-left text-sm text-fg transition-colors hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-focus data-[state=open]:bg-surface-3"
       >
         <span className={cn('min-w-0 flex-1 truncate', !value && 'text-fg-subtle')}>{selected?.label ?? (value || placeholder)}</span>
         <CaretUpDown className="size-4 shrink-0 text-fg-subtle" />
@@ -90,7 +91,8 @@ export function Combobox({
           className="z-50 w-(--radix-popover-trigger-width) min-w-64 origin-(--radix-popover-content-transform-origin) rounded-lg bg-surface-3 p-1.5 ring-1 ring-surface-2 menu-pop"
           onOpenAutoFocus={(e) => {
             e.preventDefault()
-            ;(e.currentTarget as HTMLElement).querySelector('input')?.focus()
+            // On phones this would cover the list with the keyboard before anyone asked to type.
+            if (!isPhone()) (e.currentTarget as HTMLElement).querySelector('input')?.focus()
           }}
         >
           <div className="relative mb-1">
@@ -122,7 +124,7 @@ export function Combobox({
                   aria-selected={o.value === value}
                   onMouseEnter={() => setActive(i)}
                   onClick={() => pick(o.value)}
-                  className={cn('flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-2 text-sm text-fg', i === active && 'bg-surface-2')}
+                  className={cn('flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-2 text-sm text-fg max-sm:py-3', i === active && 'bg-surface-2')}
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{o.label}</span>

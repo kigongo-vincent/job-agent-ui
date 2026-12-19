@@ -27,7 +27,7 @@ export function JobCard({ job, onOpen }: { job: Job; onOpen: (id: string) => voi
 
   return (
     <motion.article layout variants={fadeUp} className="group relative rounded-xl bg-surface-1">
-      <div className="flex items-start gap-4 p-5 sm:p-6">
+      <div className="flex items-start gap-3 p-4 sm:gap-4 sm:p-6">
         <CompanyLogo name={job.company} src={job.companyLogo} />
 
         <div className="min-w-0 flex-1 space-y-3">
@@ -61,9 +61,11 @@ export function JobCard({ job, onOpen }: { job: Job; onOpen: (id: string) => voi
             <p className="text-sm text-fg-muted">{job.company}</p>
           </div>
 
-          <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-fg-muted">
-            <Meta icon={<MapPin />}>
-              {job.location} · {MODE[job.workMode]}
+          <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-fg-muted max-sm:-mr-20">
+            <Meta icon={<MapPin />} className="min-w-0">
+              <span className="truncate">
+                {job.location} · {MODE[job.workMode]}
+              </span>
             </Meta>
             {job.salary && <Meta icon={<Money />}>{job.salary}</Meta>}
             <Meta icon={<Clock />}>{relativeTime(job.postedAt)}</Meta>
@@ -75,7 +77,7 @@ export function JobCard({ job, onOpen }: { job: Job; onOpen: (id: string) => voi
           </ul>
         </div>
 
-        <div className="relative z-10 -mr-2 -mt-1 flex shrink-0 items-start gap-2">
+        <div className="relative z-10 -mr-2 -mt-1 flex shrink-0 items-start gap-2 max-sm:gap-0">
           <FitMeter score={job.score} className="hidden sm:flex" />
           <Button
             size="icon"
@@ -94,7 +96,7 @@ export function JobCard({ job, onOpen }: { job: Job; onOpen: (id: string) => voi
 
       {/* Action bar sits above the stretched link so its buttons stay clickable. */}
       <div className="h-px bg-surface-2" />
-      <div className="relative z-10 flex flex-wrap items-center gap-2 px-5 py-3 sm:px-6">
+      <div className="relative z-10 flex flex-wrap items-center gap-2 px-4 py-2.5 sm:px-6 sm:py-3">
         {job.state !== 'applied' && !flagged && (
           <Button size="sm" leading={<PaperPlaneTilt />} disabled={busy} onClick={a.apply}>
             Apply
@@ -105,7 +107,7 @@ export function JobCard({ job, onOpen }: { job: Job; onOpen: (id: string) => voi
             Skip
           </Button>
         )}
-        <Button size="sm" variant="ghost" trailing={<CaretRight weight="bold" className="size-3.5" />} onClick={() => onOpen(job.id)}>
+        <Button size="sm" variant="ghost" className="max-sm:hidden" trailing={<CaretRight weight="bold" className="size-3.5" />} onClick={() => onOpen(job.id)}>
           Details
         </Button>
 
@@ -132,7 +134,7 @@ export function JobCard({ job, onOpen }: { job: Job; onOpen: (id: string) => voi
 function Meta({ icon, children, className }: { icon: ReactNode; children: ReactNode; className?: string }) {
   return (
     <li className={cn('flex items-center gap-1.5', className)}>
-      <span className="text-base text-fg-subtle">{icon}</span>
+      <span className="shrink-0 text-base text-fg-subtle">{icon}</span>
       {children}
     </li>
   )

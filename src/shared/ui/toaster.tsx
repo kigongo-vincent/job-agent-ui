@@ -1,6 +1,7 @@
 import { CheckCircle, Info, WarningCircle, X } from '@phosphor-icons/react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState } from 'react'
+import { usePhone } from '@/shared/hooks/use-phone'
 import { cn } from '@/shared/lib/cn'
 import { dismissToast, useToasts, type Toast } from '@/shared/lib/toast'
 
@@ -10,11 +11,11 @@ const ICON = {
   info: <Info className="size-5 text-info" />,
 } as const
 
-/** Stack of toasts, bottom right (above the mobile tab bar). Mount once. */
+/** Stack of toasts: bottom right, or a banner at the top on phones, clear of buttons and the keyboard. Mount once. */
 export function Toaster() {
   const toasts = useToasts()
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-3 bottom-20 z-[60] flex flex-col items-end gap-2 sm:inset-x-auto sm:right-5 sm:w-96 lg:bottom-5">
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-3 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[60] flex flex-col items-end gap-2 sm:inset-x-auto sm:top-auto sm:right-5 sm:bottom-20 sm:w-96 lg:bottom-5">
       <AnimatePresence initial={false}>
         {toasts.map((t) => (
           <ToastItem key={t.id} toast={t} />
@@ -26,6 +27,7 @@ export function Toaster() {
 
 function ToastItem({ toast: t }: { toast: Toast }) {
   const [paused, setPaused] = useState(false)
+  const phone = usePhone()
   useEffect(() => {
     if (paused) return
     const timer = setTimeout(() => dismissToast(t.id), t.duration)
@@ -35,9 +37,14 @@ function ToastItem({ toast: t }: { toast: Toast }) {
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, y: 16, scale: 0.97 }}
+      initial={{ opacity: 0, y: phone ? -24 : 16, scale: 0.97 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, x: 24, transition: { duration: 0.15 } }}
+      exit={{ opacity: 0, ...(phone ? { y: -24 } : { x: 24 }), transition: { duration: 0.15 } }}
+      // Swipe it away.
+      drag={phone ? 'y' : false}
+      dragConstraints={{ top: 0, bottom: 0 }}
+      dragElastic={{ top: 0.9, bottom: 0.1 }}
+      onDragEnd={(_, info) => info.offset.y < -24 && dismissToast(t.id)}
       transition={{ type: 'spring', stiffness: 420, damping: 34 }}
       role={t.tone === 'error' ? 'alert' : 'status'}
       onMouseEnter={() => setPaused(true)}

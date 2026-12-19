@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
+import { isCompact } from '@/shared/hooks/use-phone'
 import { tabSearch } from '@/shared/hooks/use-tab'
 import { createRootRouteWithContext, createRoute, createRouter, lazyRouteComponent, Outlet, redirect } from '@tanstack/react-router'
 import { ActivatePage, AuthCallbackPage, CheckEmailPage, ForgotPasswordPage, ResetPasswordPage, sessionQuery, SignInPage, SignUpPage, type Session } from '@/features/auth'
@@ -111,12 +112,14 @@ const appRoute = createRoute({
     if (!context.session.onboarding.completed) throw redirect({ to: '/onboarding', search: {} })
   },
   component: () => (
-    <AppShell>
+    <>
+      <AppShell>
+        <Outlet />
+      </AppShell>
       <DraftHost />
       <DetailsHost />
       <AgentDock />
-      <Outlet />
-    </AppShell>
+    </>
   ),
 })
 
@@ -175,6 +178,12 @@ const settingsRoute = createRoute({
   component: lazyRouteComponent(() => import('@/features/settings/pages'), 'SettingsPage'),
 })
 
+const youRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/you',
+  component: lazyRouteComponent(() => import('@/features/shell/pages'), 'YouPage'),
+})
+
 /* ── Admin console ────────────────────────────────────────────────────── */
 
 const adminRoute = createRoute({
@@ -211,6 +220,7 @@ const adminFeedbackRoute = createRoute({ getParentRoute: () => adminRoute, path:
 const adminCrawlerRoute = createRoute({ getParentRoute: () => adminRoute, path: '/crawler', component: lazyRouteComponent(adminPages, 'CrawlerPage') })
 const adminAIRoute = createRoute({ getParentRoute: () => adminRoute, path: '/ai', component: lazyRouteComponent(adminPages, 'AIPage') })
 const adminSecretsRoute = createRoute({ getParentRoute: () => adminRoute, path: '/secrets', component: lazyRouteComponent(adminPages, 'SecretsPage') })
+const adminMoreRoute = createRoute({ getParentRoute: () => adminRoute, path: '/more', component: lazyRouteComponent(adminPages, 'MorePage') })
 const adminSystemRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: '/system',
@@ -228,10 +238,21 @@ const routeTree = rootRoute.addChildren([
   authCallbackRoute,
   authedRoute.addChildren([
     onboardingRoute,
-    appRoute.addChildren([homeRoute, jobsRoute, pipelineRoute, prepRoute, insightsRoute, profileRoute, settingsRoute]),
-    adminRoute.addChildren([adminOverviewRoute, adminUsersRoute, adminJobsRoute, adminCompaniesRoute, adminApplicationsRoute, adminFeedbackRoute, adminCrawlerRoute, adminAIRoute, adminSecretsRoute, adminSystemRoute]),
+    appRoute.addChildren([homeRoute, jobsRoute, pipelineRoute, prepRoute, insightsRoute, profileRoute, settingsRoute, youRoute]),
+    adminRoute.addChildren([adminOverviewRoute, adminUsersRoute, adminJobsRoute, adminCompaniesRoute, adminApplicationsRoute, adminFeedbackRoute, adminCrawlerRoute, adminAIRoute, adminSecretsRoute, adminSystemRoute, adminMoreRoute]),
   ]),
 ])
+
+/** How deep a screen sits under its tab, so phones can slide forward and back. */
+const DEEPER = /^\/(insights|profile|settings|admin\/(companies|applications|ai|secrets|feedback|system))/
+const depth = (path = '') => (DEEPER.test(path) ? 1 : 0)
+
+/** Phones and tablets: opening a screen slides it in, going back slides it out, tabs cross-fade. */
+function screenTransition({ fromLocation, toLocation, pathChanged }: { fromLocation?: { pathname: string }; toLocation: { pathname: string }; pathChanged: boolean }): string[] | false {
+  if (!fromLocation || !pathChanged || !isCompact() || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
+  const by = depth(toLocation.pathname) - depth(fromLocation.pathname)
+  return [by > 0 ? 'forward' : by < 0 ? 'back' : 'tab']
+}
 
 export const createAppRouter = (queryClient: QueryClient) =>
   createRouter({
@@ -241,6 +262,8 @@ export const createAppRouter = (queryClient: QueryClient) =>
     // React Query owns caching; the router always delegates to it.
     defaultPreloadStaleTime: 0,
     scrollRestoration: true,
+    scrollToTopSelectors: ['.page-scroll'],
+    defaultViewTransition: { types: screenTransition },
   })
 
 declare module '@tanstack/react-router' {

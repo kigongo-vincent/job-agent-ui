@@ -40,7 +40,7 @@ function ConfirmBody({ danger, typeToConfirm, confirmLabel = 'Confirm', cancelLa
           <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus autoComplete="off" />
         </label>
       )}
-      <div className="flex justify-end gap-3">
+      <div className="form-actions">
         <Button type="button" variant="ghost" onClick={() => settleConfirm(false)}>
           {cancelLabel}
         </Button>

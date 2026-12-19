@@ -64,12 +64,12 @@ const LEVELS: {
   {
     value: 'threshold',
     label: 'Threshold',
-    body: 'Jobs that fit you well go out on their own. The rest wait for you.',
+    body: 'Email applications for jobs that fit you well go out on their own. The rest wait for you.',
   },
   {
     value: 'autonomous',
     label: 'Autonomous',
-    body: 'Everything that passes the safety checks is sent.',
+    body: 'Email applications for every good match are sent without asking. You only finish the ones on employers’ own sites.',
   },
 ]
 
@@ -134,7 +134,7 @@ export function SettingsPage() {
     if (l === 'autonomous') {
       const ok = await confirm({
         title: 'Let the agent send everything?',
-        body: 'Every job that passes the safety checks will be applied to without asking you. Daily and weekly limits still apply.',
+        body: 'Good matches that take applications by email will be applied to from your Gmail without asking you. You can still cancel each one before it leaves, and your limits apply.',
         confirmLabel: 'Turn on autonomous',
       })
       if (!ok) return
@@ -161,16 +161,20 @@ export function SettingsPage() {
     <motion.div variants={stagger(0.05)} initial="initial" animate="animate" className="grid gap-4">
       <motion.header variants={fadeUp} className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-fg">Settings</h1>
-          <p className="text-[0.9375rem] text-fg-muted">How much the agent does for you, and how it reaches you.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-fg">
+            {/* Phones open one section at a time from the You tab, so name that section. */}
+            <span className="sm:hidden">{tab === 'agent' ? 'Your agent' : TABS.find((t) => t.value === tab)?.label}</span>
+            <span className="max-sm:hidden">Settings</span>
+          </h1>
+          <p className="max-sm:hidden text-[0.9375rem] text-fg-muted">How much the agent does for you, and how it reaches you.</p>
         </div>
         <SaveStatus />
       </motion.header>
 
       {/* Desktop: the sidebar sub-menu picks the section, so name it here. */}
       <h2 className="hidden text-lg font-semibold text-fg lg:block">{TABS.find((t) => t.value === tab)?.label}</h2>
-      {/* Phones only: on desktop the sidebar sub-menu picks the section. */}
-      <motion.div variants={fadeUp} className="lg:hidden">
+      {/* Tablets only: on desktop the sidebar sub-menu picks the section. */}
+      <motion.div variants={fadeUp} className="max-sm:hidden lg:hidden">
         <Segmented label="Settings section" value={tab} onChange={setTab} options={TABS} />
       </motion.div>
 
@@ -223,8 +227,9 @@ export function SettingsPage() {
           </motion.section>
 
           <div className="grid gap-4 xl:grid-cols-2">
-            <Block title="Autonomy" sub={level?.body}>
-              <Segmented label="Autonomy level" value={data.autonomy.level} onChange={(l) => void setLevel(l)} options={LEVELS} className="flex w-full" />
+            <Block title="Autonomy" sub={<span className="max-sm:hidden">{level?.body}</span>}>
+              <Segmented label="Autonomy level" value={data.autonomy.level} onChange={(l) => void setLevel(l)} options={LEVELS} className="flex w-full max-sm:hidden" />
+              <LevelList value={data.autonomy.level} onChange={(l) => void setLevel(l)} />
               {data.autonomy.level === 'threshold' && (
                 <Row label="Send on its own when the fit is at least" value={`${fitOf(data.autonomy.threshold).label} (${data.autonomy.threshold})`}>
                   <Slider label="Score threshold" min={50} max={95} step={5} value={data.autonomy.threshold} {...slideAutonomy('threshold')} />
@@ -235,7 +240,7 @@ export function SettingsPage() {
                 checked={data.autonomy.channels.email}
                 onChange={(v) => patchAutonomy({ channels: { ...data.autonomy.channels, email: v } }, v ? 'Email applications on' : 'Email applications off')}
               />
-              <Toggle label="Fill in web forms" checked={data.autonomy.channels.forms} onChange={(v) => patchAutonomy({ channels: { ...data.autonomy.channels, forms: v } }, v ? 'Web forms on' : 'Web forms off')} />
+              <Toggle label="Get web forms ready for you" checked={data.autonomy.channels.forms} onChange={(v) => patchAutonomy({ channels: { ...data.autonomy.channels, forms: v } }, v ? 'Web forms will be prepared' : 'Web forms are left to you')} />
             </Block>
 
             <Block title="Never apply to" sub="Your current employer, or anyone else you want to avoid.">
@@ -315,6 +320,30 @@ export function SettingsPage() {
   )
 }
 
+/** Phones: one row per level with what it means, instead of four cramped tabs. */
+function LevelList({ value, onChange }: { value: AutonomySettings['level']; onChange: (l: AutonomySettings['level']) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Autonomy level" className="space-y-1 sm:hidden">
+      {LEVELS.map((l) => (
+        <button
+          key={l.value}
+          type="button"
+          role="radio"
+          aria-checked={value === l.value}
+          onClick={() => onChange(l.value)}
+          className={cn('flex w-full items-center gap-3 rounded-lg px-3.5 py-3 text-left', value === l.value ? 'bg-surface-2' : 'text-fg-muted')}
+        >
+          <span className="min-w-0 flex-1 space-y-0.5">
+            <span className="block font-medium text-fg">{l.label}</span>
+            <span className="block text-sm text-fg-muted">{l.body}</span>
+          </span>
+          <CheckCircle className={cn('size-5 shrink-0 text-primary-ink', value !== l.value && 'invisible')} />
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function AIAllowance() {
   const { data } = useAIUsage()
   if (!data) return null
@@ -340,7 +369,7 @@ function AIAllowance() {
   )
 }
 
-function Block({ title, sub, aside, children, className }: { title: string; sub?: string; aside?: ReactNode; children: ReactNode; className?: string }) {
+function Block({ title, sub, aside, children, className }: { title: string; sub?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <motion.section variants={fadeUp} className={cn('space-y-5 rounded-xl bg-surface-1 p-5 sm:p-6', className)}>
       <div className="flex items-start justify-between gap-3">
@@ -434,7 +463,7 @@ function TestSend({ kind, email, onClose }: { kind: TestKind | null; email: stri
         <Field label={kind === 'email' ? 'Send to' : 'Also invite'} optional hint={kind === 'email' ? `Leave empty to send it to yourself (${email}).` : 'Someone else to receive the invite email, e.g. a second inbox of yours.'}>
           <Input type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder={kind === 'email' ? email : 'name@example.com'} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <div className="form-actions">
           <Button type="button" variant="ghost" onClick={close}>
             Cancel
           </Button>

@@ -17,7 +17,7 @@ export function CompanyForm({ company, open, onClose }: { company: AdminCompany 
       onOpenChange={(o) => !o && close()}
       title={company ? 'Edit company' : 'Add a company'}
       footer={
-        <div className="flex justify-end gap-2">
+        <div className="form-actions">
           <Button variant="ghost" onClick={close}>
             Cancel
           </Button>

@@ -3,8 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="color-scheme" content="light dark" />
+    <!-- The page background (--bg), so the phone's status bar blends into the app. Kept in step with the theme by use-theme.ts. -->
+    <meta name="theme-color" content="#eff1f4" media="(prefers-color-scheme: light)" data-light="#eff1f4" data-dark="#0f1215" />
+    <meta name="theme-color" content="#0f1215" media="(prefers-color-scheme: dark)" data-light="#eff1f4" data-dark="#0f1215" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Njia" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400..800;1,400..800&display=swap" rel="stylesheet" />
@@ -13,7 +21,10 @@
       // Apply the stored theme before first paint to avoid a flash.
       try {
         var t = localStorage.getItem('ja.theme')
-        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t
+        if (t === 'light' || t === 'dark') {
+          document.documentElement.dataset.theme = t
+          document.querySelectorAll('meta[name=theme-color]').forEach(function (m) { m.content = m.dataset[t] })
+        }
       } catch (e) {}
     </script>
   </head>

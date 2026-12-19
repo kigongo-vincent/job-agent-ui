@@ -17,10 +17,10 @@ const variants = {
 } as const
 
 const sizes = {
-  sm: 'h-8 gap-1.5 px-3 text-sm',
-  md: 'h-10 gap-2 px-4 text-sm',
-  lg: 'h-11 gap-2 px-5 text-sm',
-  icon: 'size-9',
+  sm: 'h-8 gap-1.5 px-3 text-sm max-sm:h-9',
+  md: 'h-10 gap-2 px-4 text-sm max-sm:h-11',
+  lg: 'h-11 gap-2 px-5 text-sm max-sm:h-12 max-sm:text-base',
+  icon: 'size-9 max-sm:size-10',
 } as const
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -41,7 +41,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       aria-busy={loading || undefined}
       className={cn(
         'inline-flex select-none items-center justify-center rounded-md font-semibold whitespace-nowrap',
-        'transition-colors duration-150 ease-soft active:translate-y-px',
+        'transition-[background-color,color,scale,opacity] duration-150 ease-soft active:scale-[0.97]',
         'disabled:pointer-events-none disabled:opacity-50',
         variants[variant],
         sizes[size],

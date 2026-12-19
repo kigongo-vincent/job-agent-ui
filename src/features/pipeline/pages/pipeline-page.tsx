@@ -15,6 +15,7 @@ import {
 } from '@phosphor-icons/react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { useCompact } from '@/shared/hooks/use-phone'
 import { useTab } from '@/shared/hooks/use-tab'
 import { Badge, Button, CompanyLogo, EmptyState, Field, Input, Menu, MenuItem, MenuSeparator, MenuSub, Modal, Segmented, Skeleton } from '@/shared/ui'
 import { cn } from '@/shared/lib/cn'
@@ -40,11 +41,11 @@ export function PipelinePage() {
 
   return (
     // On desktop the page is exactly one screen tall, so the board fills what's left.
-    <div className="flex flex-col gap-6 lg:h-[calc(100dvh-5rem)]">
-      <header className="flex shrink-0 flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="flex flex-col gap-6 max-sm:gap-5 lg:h-[calc(100dvh-5rem)]">
+      <header className="flex shrink-0 items-end justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight text-fg">Applications</h1>
-          <p className="text-[0.9375rem] text-fg-muted">Every job you've applied to, from draft to offer.</p>
+          <p className="text-[0.9375rem] text-fg-muted max-sm:hidden">Every job you've applied to, from draft to offer.</p>
         </div>
         <Modal
           open={adding}
@@ -52,8 +53,8 @@ export function PipelinePage() {
           title="Add an application"
           description="For jobs you applied to yourself, so your pipeline is complete."
           trigger={
-            <Button variant="secondary" leading={<Plus />} className="self-start sm:self-auto">
-              Add application
+            <Button variant="secondary" leading={<Plus />} aria-label="Add application" className="shrink-0">
+              Add<span className="max-sm:hidden"> application</span>
             </Button>
           }
         >
@@ -90,7 +91,7 @@ export function PipelinePage() {
       ) : (
         <Board>
           {(tab === 'all' ? STAGES : [tab]).map((stage) =>
-            isPending ? <Skeleton key={stage} className="h-80 w-80 shrink-0 rounded-xl bg-surface-2" /> : <Column key={stage} stage={stage} items={data.filter((a) => a.stage === stage)} wide={tab !== 'all'} />,
+            isPending ? <Skeleton key={stage} className="h-80 w-full shrink-0 sm:w-80 rounded-xl bg-surface-2" /> : <Column key={stage} stage={stage} items={data.filter((a) => a.stage === stage)} wide={tab !== 'all'} />,
           )}
         </Board>
       )}
@@ -100,10 +101,11 @@ export function PipelinePage() {
 
 /**
  * Columns sit straight on the page as panels, like the rest of the app. They scroll
- * sideways inside the content area, so nothing slides under the sidebar.
+ * sideways inside the content area, so nothing slides under the sidebar. On phones they
+ * stack into one list that scrolls with the page.
  */
 function Board({ children }: { children: ReactNode }) {
-  return <div className="flex min-h-[28rem] flex-1 snap-x snap-mandatory gap-4 overflow-x-auto pb-2 lg:min-h-80">{children}</div>
+  return <div className="flex flex-1 gap-4 max-sm:flex-col sm:min-h-[28rem] sm:snap-x sm:snap-mandatory sm:overflow-x-auto sm:pb-2 lg:min-h-80">{children}</div>
 }
 
 /** Drag payload type, so only our cards can be dropped on a column. */
@@ -138,7 +140,9 @@ function Column({ stage, items, wide }: { stage: Stage; items: Application[]; wi
       }}
       className={cn(
         'flex max-h-full shrink-0 snap-start flex-col rounded-xl bg-surface-1 transition-[box-shadow] duration-150',
-        wide ? 'w-full' : 'w-[85%] sm:w-76 2xl:w-auto 2xl:min-w-72 2xl:flex-1',
+        wide ? 'w-full' : 'w-full sm:w-76 2xl:w-auto 2xl:min-w-72 2xl:flex-1',
+        // Stacked on phones, an empty stage is only noise.
+        !wide && items.length === 0 && 'max-sm:hidden',
         // The gold ring only appears as a drop target.
         over && 'ring-2 ring-inset ring-primary',
       )}
@@ -149,7 +153,7 @@ function Column({ stage, items, wide }: { stage: Stage; items: Application[]; wi
         <span className="text-sm font-normal tabular-nums text-fg-subtle">{items.length}</span>
       </h2>
       {/* Each column scrolls on its own when it gets long. */}
-      <ul className={cn('min-h-0 flex-1 gap-2 overflow-y-auto px-3 pb-3', wide ? 'grid content-start lg:grid-cols-3 2xl:grid-cols-4' : 'flex flex-col')}>
+      <ul className={cn('min-h-0 flex-1 gap-2 px-3 pb-3 sm:overflow-y-auto', wide ? 'grid content-start lg:grid-cols-3 2xl:grid-cols-4' : 'flex flex-col')}>
         <AnimatePresence initial={false}>
           {items.map((a) => (
             <Card key={a.id} app={a} />
@@ -164,10 +168,12 @@ function Column({ stage, items, wide }: { stage: Stage; items: Application[]; wi
 function Card({ app }: { app: Application }) {
   const needsYou = app.missing > 0
   const [dragging, setDragging] = useState(false)
+  const touch = useCompact()
   return (
     <motion.li layout layoutId={app.id} initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }}>
       <div
-        draggable
+        // Touch has no drag and drop here; the card's menu moves it.
+        draggable={!touch}
         onDragStart={(e) => {
           e.dataTransfer.setData(DRAG_TYPE, `${app.id}|${app.stage}`)
           e.dataTransfer.effectAllowed = 'move'
@@ -195,7 +201,7 @@ function Card({ app }: { app: Application }) {
         <div className="flex items-center justify-between gap-2">
           {app.stage === 'draft' && app.channel !== 'manual' ? (
             <Badge tone={needsYou ? 'warning' : 'success'} className="min-w-0 truncate">
-              <HandWaving className="size-3.5 shrink-0" /> {needsYou ? `${app.missing} left` : 'Ready to send'}
+              <HandWaving className="size-3.5 shrink-0" /> {needsYou ? `${app.missing} left` : app.channel === 'email' ? 'Ready to send' : 'Ready for you'}
             </Badge>
           ) : app.detail && !app.sendsAt ? (
             <Badge tone={app.detail === 'Sent from Gmail' ? 'success' : 'neutral'} className="min-w-0 truncate">
@@ -216,7 +222,7 @@ function Card({ app }: { app: Application }) {
               {app.needs ?? 'Needs your input'}
             </p>
             <Button size="sm" onClick={() => openDraft(app)} onPointerDown={(e) => e.stopPropagation()}>
-              Finish
+              {needsYou ? 'Finish' : 'Open'}
             </Button>
           </div>
         )}
@@ -265,7 +271,7 @@ function CardMenu({ app }: { app: Application }) {
           </MenuItem>
         ))}
       </MenuSub>
-      <MenuSub icon={<span className={cn('text-base', toneText[STAGE.closed.tone])}>{STAGE.closed.icon}</span>} label="Close as">
+      <MenuSub icon={<span className={cn('grid place-items-center text-base max-sm:w-5', toneText[STAGE.closed.tone])}>{STAGE.closed.icon}</span>} label="Close as">
         {CLOSE_REASONS.map((r) => (
           <MenuItem key={r} onSelect={() => moveTo(app, 'closed', r)} hint={app.detail === r ? 'Now' : undefined}>
             {r}
@@ -346,7 +352,7 @@ function AddForm({ onDone }: { onDone: () => void }) {
           ))}
         </div>
       </fieldset>
-      <div className="flex items-center justify-end gap-3">
+      <div className="form-actions">
         <Button type="button" variant="ghost" onClick={onDone}>
           Cancel
         </Button>

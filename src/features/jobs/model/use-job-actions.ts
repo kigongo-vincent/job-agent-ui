@@ -30,6 +30,10 @@ export function shareTo(target: 'email' | 'whatsapp' | 'linkedin' | 'x', job: Jo
   window.open(href, '_blank', 'noopener,noreferrer')
 }
 
+/** What applying does next, honestly: only email applications can go out from here. */
+export const appliedNote = (job: Pick<Job, 'title' | 'company' | 'channel'>) =>
+  job.channel === 'email' ? `${job.title} at ${job.company} is now in your applications.` : `${job.company} takes applications on its own site. Your CV and letter are ready in Applications.`
+
 /** Every job action, each with its toast (and Undo where it makes sense). */
 export function useJobActions(job: Job) {
   const update = useUpdateJob()
@@ -59,8 +63,8 @@ export function useJobActions(job: Job) {
     apply: () =>
       apply.mutate(job.id, {
         onSuccess: () =>
-          toast.success('Sent to the agent', {
-            body: `${job.title} at ${job.company} is now in your pipeline.`,
+          toast.success('The agent is on it', {
+            body: appliedNote(job),
             action: {
               label: 'Undo',
               onClick: () =>

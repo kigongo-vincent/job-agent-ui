@@ -41,7 +41,7 @@ export function JobForm({ job, open, onClose }: { job: AdminJob | null; open: bo
       title={job ? 'Edit job' : 'Add a job'}
       description="People whose profile fits see it in their jobs list right away."
       footer={
-        <div className="flex justify-end gap-2">
+        <div className="form-actions">
           <Button variant="ghost" onClick={close}>
             Cancel
           </Button>

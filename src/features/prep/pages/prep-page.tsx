@@ -527,7 +527,7 @@ function StoryForm({ story, onDone }: { story: Story | null; onDone: () => void 
         <Textarea rows={2} value={f.result} onChange={set('result')} required />
       </Field>
       {error && <p className="text-sm text-danger-fg">{error.message}</p>}
-      <div className="flex justify-end gap-3 pt-1">
+      <div className="form-actions">
         <Button type="button" variant="ghost" onClick={onDone}>
           Cancel
         </Button>

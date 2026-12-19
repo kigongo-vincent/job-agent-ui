@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { App } from '@/app/providers'
 import { registerPwa } from '@/app/pwa'
 import { CACHE_BUSTER, queryClient, queryPersister } from '@/app/query-client'
+import { trackKeyboard } from '@/shared/lib/keyboard'
 import '@/styles/index.css'
 
 async function boot() {
@@ -27,6 +28,7 @@ async function boot() {
     </StrictMode>,
   )
   registerPwa()
+  trackKeyboard()
 }
 
 boot()

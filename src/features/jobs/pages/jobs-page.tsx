@@ -1,6 +1,7 @@
 import { BookmarkSimple, Briefcase, CircleNotch, GlobeHemisphereEast, MagnifyingGlass, Sparkle, SquaresFour, Warning, X } from '@phosphor-icons/react'
 import { motion } from 'motion/react'
 import { useState } from 'react'
+import { usePhone } from '@/shared/hooks/use-phone'
 import { useTab } from '@/shared/hooks/use-tab'
 import { useDebouncedValue } from '@/shared/hooks/use-debounced-value'
 import { useOnVisible } from '@/shared/hooks/use-on-visible'
@@ -25,6 +26,7 @@ const EMPTY: Record<JobsFilter, string> = {
 
 export function JobsPage() {
   const [filter, setFilter] = useTab<JobsFilter>(['all', 'new', 'saved', 'flagged'], 'all')
+  const phone = usePhone()
   const [q, setQ] = useState('')
   const [filters, setFilters] = useState<JobSearch>(EMPTY_SEARCH)
   // Typing waits 300 ms before searching, so each keystroke doesn't hit the API.
@@ -41,11 +43,11 @@ export function JobsPage() {
   })
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 max-sm:space-y-5">
       <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight text-fg">Jobs</h1>
-          <p className="text-[0.9375rem] text-fg-muted">Best fits first. Open a job to see the full posting and the company.</p>
+          <p className="text-[0.9375rem] text-fg-muted max-sm:hidden">Best fits first. Open a job to see the full posting and the company.</p>
         </div>
         <Segmented
           label="Filter jobs"
@@ -81,13 +83,15 @@ export function JobsPage() {
       </header>
 
       <div className="space-y-3">
-        <div className="flex gap-3">
+        <div className="flex items-center gap-3 max-sm:gap-2">
           <div className="min-w-0 flex-1">
             <Input
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search by role, company, skill or place"
+              placeholder={phone ? 'Search jobs' : 'Search by role, company, skill or place'}
+              enterKeyHint="search"
+              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
               aria-label="Search jobs"
               leading={<MagnifyingGlass className="size-4.5" />}
               trailing={

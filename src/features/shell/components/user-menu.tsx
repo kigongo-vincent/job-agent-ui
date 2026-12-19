@@ -9,7 +9,7 @@ import { FeedbackModal } from './feedback-modal'
 import { HelpDrawer } from './help-drawer'
 import { ThemeSwitch } from './theme-switch'
 
-export function UserMenu({ compact }: { compact?: boolean }) {
+export function UserMenu() {
   const { data: session } = useSession()
   const signOut = useSignOut()
   const navigate = useNavigate()
@@ -23,15 +23,11 @@ export function UserMenu({ compact }: { compact?: boolean }) {
       <Menu.Root>
         <Menu.Trigger className="flex w-full items-center gap-2.5 rounded-md p-2 text-left transition-colors hover:bg-surface-2 data-[state=open]:bg-surface-2">
           <Avatar name={user.name} src={user.avatarUrl} />
-          {!compact && (
-            <>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold text-fg">{user.name}</span>
-                <span className="block truncate text-xs text-fg-subtle">{user.email}</span>
-              </span>
-              <CaretUpDown className="size-4 text-fg-subtle" />
-            </>
-          )}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold text-fg">{user.name}</span>
+            <span className="block truncate text-xs text-fg-subtle">{user.email}</span>
+          </span>
+          <CaretUpDown className="size-4 text-fg-subtle" />
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Content side="top" align="start" sideOffset={8} className="menu-pop z-50 w-60 origin-(--radix-dropdown-menu-content-transform-origin) rounded-lg bg-surface-3 p-1.5 ring-1 ring-surface-2">

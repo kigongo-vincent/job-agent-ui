@@ -51,7 +51,7 @@ export function FeedbackModal({ open, onOpenChange }: { open: boolean; onOpenCha
           </span>
           <Switch label="Include the page you’re on" checked={withPage} onCheckedChange={setWithPage} />
         </label>
-        <div className="flex justify-end gap-2">
+        <div className="form-actions">
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

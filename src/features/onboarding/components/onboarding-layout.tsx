@@ -73,7 +73,7 @@ export function OnboardingLayout({ active, reached, completed, onSelect, childre
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-col">
-        <header className="flex items-center gap-4 px-5 py-4 lg:hidden">
+        <header className="flex items-center gap-4 px-5 pt-[calc(env(safe-area-inset-top)+1rem)] pb-4 lg:hidden">
           <Logo withName={false} />
           <div className="h-1 flex-1 overflow-hidden rounded-full bg-surface-2">
             <motion.div className="h-full rounded-full bg-primary" animate={{ width: `${progress * 100}%` }} transition={spring.gentle} />

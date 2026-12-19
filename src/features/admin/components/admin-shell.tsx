@@ -1,28 +1,17 @@
-import { Briefcase, Buildings, ChartPieSlice, ChatCircleText, Columns, HardDrives, ShieldCheck, SignOut, Users, Robot, Sparkle, Key } from '@phosphor-icons/react'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { CaretLeft, DotsThreeOutline, ShieldCheck, SignOut } from '@phosphor-icons/react'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { useSession, useSignOut } from '@/features/auth'
 import { ThemeSwitch } from '@/features/shell'
-import { Avatar, Button, Logo } from '@/shared/ui'
-import { cn } from '@/shared/lib/cn'
-
-const ADMIN_NAV = [
-  { to: '/admin', label: 'Overview', icon: ChartPieSlice },
-  { to: '/admin/users', label: 'Users', icon: Users },
-  { to: '/admin/jobs', label: 'Jobs', icon: Briefcase },
-  { to: '/admin/companies', label: 'Companies', icon: Buildings },
-  { to: '/admin/applications', label: 'Applications', icon: Columns },
-  { to: '/admin/crawler', label: 'Crawler', icon: Robot },
-  { to: '/admin/ai', label: 'AI', icon: Sparkle },
-  { to: '/admin/secrets', label: 'Secrets', icon: Key },
-  { to: '/admin/feedback', label: 'Feedback', icon: ChatCircleText },
-  { to: '/admin/system', label: 'System', icon: HardDrives },
-] as const
+import { Avatar, Button, Logo, PullToRefresh, TabBar } from '@/shared/ui'
+import { ADMIN_MORE, ADMIN_NAV, ADMIN_TABS } from '../model/nav'
 
 /** The admin console frame: its own navigation, separate from the job-seeker app. */
 export function AdminShell({ children }: { children: ReactNode }) {
+  const path = useRouterState({ select: (s) => s.location.pathname })
+  const underMore = ADMIN_MORE.some((n) => path.startsWith(n.to))
   return (
-    <div className="h-dvh lg:grid lg:grid-cols-[15rem_1fr]">
+    <div className="flex h-dvh flex-col lg:grid lg:grid-cols-[15rem_1fr]">
       <aside className="hidden h-dvh flex-col gap-6 bg-surface-1 px-3 py-5 lg:flex">
         <div className="flex items-center justify-between px-2">
           <Logo />
@@ -49,56 +38,42 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <AdminAccount />
       </aside>
 
-      <div className="flex h-dvh min-w-0 flex-col">
-        <header className="space-y-3 px-5 pt-3 lg:hidden">
-          <div className="flex items-center justify-between">
-            <Logo />
-            <AdminAccount compact />
-          </div>
-          <nav aria-label="Admin" className="-mx-5 overflow-x-auto px-5 pb-1">
-            <ul className="flex gap-1">
-              {ADMIN_NAV.map(({ to, label }) => (
-                <li key={to}>
-                  <Link
-                    to={to}
-                    activeOptions={{ exact: to === '/admin' }}
-                    className="block whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium text-fg-muted data-[status=active]:bg-surface-2 data-[status=active]:text-fg"
-                  >
-                    {label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </header>
-        <main className="relative min-h-0 flex-1 overflow-y-auto">
-          <div className="page-pad w-full px-(--page-x) pb-16 pt-4 lg:py-10">{children}</div>
-        </main>
-      </div>
+      <PullToRefresh className="lg:h-dvh">
+        <div className="page-pad w-full px-(--page-x) pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-8 lg:pt-10 lg:pb-16">
+          {underMore && (
+            <Link to="/admin/more" className="-mt-2 mb-2 -ml-1.5 inline-flex h-10 items-center gap-1 pr-3 text-base font-medium text-primary-ink lg:hidden">
+              <CaretLeft weight="bold" className="size-4.5" /> More
+            </Link>
+          )}
+          {children}
+        </div>
+      </PullToRefresh>
+
+      <TabBar
+        label="Admin"
+        items={[
+          ...ADMIN_TABS.map(({ to, label, icon: Icon }) => ({ to, label, icon: <Icon />, active: to === '/admin' ? path === to : path.startsWith(to) })),
+          { to: '/admin/more', label: 'More', icon: <DotsThreeOutline />, active: path === '/admin/more' || underMore },
+        ]}
+      />
     </div>
   )
 }
 
-function AdminAccount({ compact }: { compact?: boolean }) {
+function AdminAccount() {
   const { data: session } = useSession()
   const signOut = useSignOut()
   const navigate = useNavigate()
   if (!session) return null
   const out = () => signOut.mutate(undefined, { onSettled: () => void navigate({ to: '/sign-in' }) })
 
-  if (compact)
-    return (
-      <Button size="icon" variant="ghost" aria-label="Sign out" onClick={out}>
-        <SignOut className="size-4.5" />
-      </Button>
-    )
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between rounded-md bg-surface-2 px-3 py-2">
         <span className="text-sm text-fg-muted">Theme</span>
         <ThemeSwitch />
       </div>
-      <div className={cn('flex items-center gap-2.5 rounded-md p-2')}>
+      <div className="flex items-center gap-2.5 rounded-md p-2">
         <Avatar name={session.user.name} src={session.user.avatarUrl} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-fg">{session.user.name}</span>

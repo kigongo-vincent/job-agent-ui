@@ -17,16 +17,21 @@ export default defineConfig(({ mode }) => {
         // Registered manually in src/app/pwa.ts, in production builds only.
         injectRegister: false,
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'images/*.jpg'],
+        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'images/*.jpg'],
         manifest: {
           name: appName,
           short_name: appName,
           description: 'Njia finds jobs, applies for you, and keeps your search organized.',
           start_url: '/',
           display: 'standalone',
-          theme_color: '#2b3245',
-          background_color: '#f1f3f6',
-          icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
+          theme_color: '#eff1f4',
+          background_color: '#eff1f4',
+          icons: [
+            { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+            { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+            { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          ],
         },
         workbox: {
           navigateFallback: '/index.html',

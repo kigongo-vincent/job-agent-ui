@@ -274,7 +274,7 @@ function Dates({ start, end, onStart, onEnd }: { start: string; end: string | nu
 
 function ModalActions({ onCancel, disabled, isNew }: { onCancel: () => void; disabled: boolean; isNew: boolean }) {
   return (
-    <div className="flex justify-end gap-2 pt-2">
+    <div className="form-actions">
       <Button type="button" variant="ghost" onClick={onCancel}>
         Cancel
       </Button>

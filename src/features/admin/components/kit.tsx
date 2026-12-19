@@ -1,5 +1,5 @@
 import { CaretLeft, CaretRight, MagnifyingGlass, X } from '@phosphor-icons/react'
-import type { ReactNode } from 'react'
+import { Children, cloneElement, createContext, isValidElement, useContext, type HTMLAttributes, type ReactElement, type ReactNode } from 'react'
 import { Badge, Button, Input, Skeleton } from '@/shared/ui'
 import { cn } from '@/shared/lib/cn'
 import type { Tone } from '@/shared/lib/tone'
@@ -38,7 +38,7 @@ export function Panel({ title, sub, aside, children, className }: { title?: stri
 
 export function StatTile({ label, value, hint, icon }: { label: string; value: ReactNode; hint?: ReactNode; icon: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 rounded-xl bg-surface-1 p-4">
+    <div className="flex flex-col gap-3 rounded-xl bg-surface-1 p-4 max-sm:gap-2">
       <div className="flex items-center justify-between text-sm text-fg-muted">
         {label}
         <span className="grid size-8 place-items-center rounded-md bg-surface-2 text-fg-subtle [&>svg]:size-4">{icon}</span>
@@ -60,7 +60,7 @@ export function SearchBox({ value, onChange, placeholder }: { value: string; onC
       leading={<MagnifyingGlass className="size-4" />}
       trailing={
         value ? (
-          <button type="button" aria-label="Clear search" onClick={() => onChange('')} className="grid size-6 place-items-center rounded-sm hover:bg-surface-3 hover:text-fg">
+          <button type="button" aria-label="Clear search" onClick={() => onChange('')} className="hit relative grid size-6 place-items-center rounded-sm hover:bg-surface-3 hover:text-fg">
             <X className="size-3.5" />
           </button>
         ) : undefined
@@ -69,11 +69,14 @@ export function SearchBox({ value, onChange, placeholder }: { value: string; onC
   )
 }
 
-/** A list of records: a header row of column names, then tonal rows. No rules or borders. */
+/** Column names, so each cell can carry its own label on phones. */
+const Columns = createContext<string[]>([])
+
+/** A list of records: a header row of column names, then tonal rows; cards on phones. No rules or borders. */
 export function Table({ columns, children, className }: { columns: { label: string; className?: string }[]; children: ReactNode; className?: string }) {
   return (
-    <div className={cn('overflow-x-auto rounded-xl bg-surface-1 p-2', className)}>
-      <table className="w-full min-w-[44rem] border-separate border-spacing-y-0.5 text-sm">
+    <div className={cn('overflow-x-auto rounded-xl bg-surface-1 p-2 max-sm:p-1', className)}>
+      <table className="records w-full sm:min-w-[44rem] border-separate border-spacing-y-0.5 text-sm">
         <thead>
           <tr>
             {columns.map((c) => (
@@ -83,25 +86,28 @@ export function Table({ columns, children, className }: { columns: { label: stri
             ))}
           </tr>
         </thead>
-        <tbody>{children}</tbody>
+        <tbody>
+          <Columns value={columns.map((c) => c.label)}>{children}</Columns>
+        </tbody>
       </table>
     </div>
   )
 }
 
 export function Row({ onClick, children, className }: { onClick?: () => void; children: ReactNode; className?: string }) {
+  const labels = useContext(Columns)
   return (
     <tr
       onClick={onClick}
       onKeyDown={onClick ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onClick()) : undefined}
       tabIndex={onClick ? 0 : undefined}
       className={cn(
-        'text-fg outline-none transition-colors [&>td]:px-3 [&>td]:py-2.5 [&>td:first-child]:rounded-l-md [&>td:last-child]:rounded-r-md',
+        'text-fg outline-none transition-colors sm:[&>td]:px-3 sm:[&>td]:py-2.5 [&>td:first-child]:rounded-l-md [&>td:last-child]:rounded-r-md',
         onClick && 'cursor-pointer hover:bg-surface-2 focus-visible:bg-surface-2',
         className,
       )}
     >
-      {children}
+      {Children.map(children, (cell, i) => (isValidElement(cell) ? cloneElement(cell as ReactElement<HTMLAttributes<HTMLElement> & { 'data-label'?: string }>, { 'data-label': labels[i] }) : cell))}
     </tr>
   )
 }
@@ -176,7 +182,7 @@ export function Select({ value, onChange, options, id, ...aria }: { value: strin
       id={id}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="h-10 w-full appearance-none rounded-md bg-surface-2 px-3.5 text-sm text-fg outline-offset-0 transition-colors hover:bg-surface-3 focus:bg-surface-1 focus-visible:outline-2 focus-visible:outline-focus aria-[invalid=true]:bg-danger-soft"
+      className="h-10 w-full appearance-none max-sm:h-11 rounded-md bg-surface-2 px-3.5 text-sm text-fg outline-offset-0 transition-colors hover:bg-surface-3 focus:bg-surface-1 focus-visible:outline-2 focus-visible:outline-focus aria-[invalid=true]:bg-danger-soft"
       {...aria}
     >
       {options.map((o) => (

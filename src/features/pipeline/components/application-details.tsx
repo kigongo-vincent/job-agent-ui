@@ -19,9 +19,10 @@ import { useState } from 'react'
 import { env } from '@/config/env'
 import { AgentLine } from '@/features/agent'
 import { cn } from '@/shared/lib/cn'
+import { Grabber, sheetBottom, sheetClass, useSheetDrag } from '@/shared/ui/sheet'
 import { relativeTime, shortDate } from '@/shared/lib/format'
 import { toneText } from '@/shared/lib/tone'
-import { Badge, Button, CompanyLogo, Skeleton } from '@/shared/ui'
+import { Advert, Badge, Button, CompanyLogo, Skeleton } from '@/shared/ui'
 import { useApplicationDetail } from '../api/queries'
 import { STAGES, type Application, type ApplicationDetail, type Stage } from '../api/types'
 import { closeDetails, useDetailsHost } from '../model/details-store'
@@ -47,7 +48,12 @@ export function DetailsHost() {
     <Dialog.Root open={open} onOpenChange={(o) => !o && closeDetails()}>
       <Dialog.Portal>
         <Dialog.Overlay className="drawer-overlay fixed inset-0 z-40 bg-overlay" />
-        <Dialog.Content className="modal-pop fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-4xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-surface-1 outline-none">
+        <Dialog.Content
+          className={cn(
+            'modal-pop fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-4xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-surface-1 outline-none max-sm:h-dvh',
+            sheetClass,
+          )}
+        >
           {app && <Details app={app} />}
         </Dialog.Content>
       </Dialog.Portal>
@@ -56,6 +62,7 @@ export function DetailsHost() {
 }
 
 function Details({ app: card }: { app: Application }) {
+  const { handle } = useSheetDrag(closeDetails)
   const { data, isPending } = useApplicationDetail(card.id)
   // Board changes (moves, sends) land in the list first, so prefer the card's stage while the detail refetches.
   const app = data ? { ...data, stage: card.stage, detail: card.detail, sendsAt: card.sendsAt } : null
@@ -63,7 +70,8 @@ function Details({ app: card }: { app: Application }) {
 
   return (
     <>
-      <header className="flex items-start gap-4 px-6 pt-6 pb-5 sm:px-7">
+      <header {...handle} className="relative flex touch-none items-start gap-4 px-5 pt-6 pb-5 sm:touch-auto sm:px-7">
+        <Grabber />
         <CompanyLogo name={card.company} src={card.companyLogo} size="lg" />
         <div className="min-w-0 flex-1 space-y-1.5">
           <Dialog.Title className="text-xl font-semibold leading-snug text-fg">{card.title}</Dialog.Title>
@@ -86,7 +94,7 @@ function Details({ app: card }: { app: Application }) {
         </Dialog.Close>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 sm:px-7">
+      <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6 sm:px-7', sheetBottom)}>
         {isPending || !app ? (
           <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
             <Skeleton className="h-64" />
@@ -99,9 +107,9 @@ function Details({ app: card }: { app: Application }) {
               {card.stage === 'submitted' && card.sendsAt && <SendCountdown app={{ ...card, sendsAt: card.sendsAt }} />}
               {card.stage === 'draft' && card.channel !== 'manual' && (
                 <div className="flex flex-wrap items-center gap-3 rounded-lg bg-warning-soft p-3.5">
-                  <p className="min-w-0 flex-1 text-sm text-fg">{card.missing > 0 ? `Waiting on you: ${card.needs}` : 'Ready to send — give it a last look.'}</p>
+                  <p className="min-w-0 flex-1 text-sm text-fg">{card.missing > 0 ? `Waiting on you: ${card.needs}` : card.channel === 'email' ? 'Ready to send. Give it a last look.' : 'Ready. They only take applications on their own site.'}</p>
                   <Button size="sm" onClick={() => (closeDetails(), openDraft(card))}>
-                    {card.missing > 0 ? 'Finish it' : 'Review and send'}
+                    {card.missing > 0 ? 'Finish it' : card.channel === 'email' ? 'Review and send' : 'Open'}
                   </Button>
                 </div>
               )}
@@ -285,7 +293,11 @@ function JobFacts({ job }: { job: NonNullable<ApplicationDetail['job']> }) {
       )}
       {job.summary && (
         <div>
-          <p className={cn('text-sm leading-relaxed whitespace-pre-line text-fg-muted', !more && 'line-clamp-4')}>{job.summary}</p>
+          {more && job.sections.length > 0 ? (
+            <Advert sections={job.sections} className="text-sm" />
+          ) : (
+            <p className={cn('text-sm leading-relaxed whitespace-pre-line text-fg-muted', !more && 'line-clamp-4')}>{job.summary}</p>
+          )}
           <button type="button" className="mt-1 text-sm font-medium text-fg hover:text-primary" onClick={() => setMore((m) => !m)}>
             {more ? 'Show less' : 'Read more'}
           </button>

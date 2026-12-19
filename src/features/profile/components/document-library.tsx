@@ -93,7 +93,7 @@ function KindRow({ kind, docs, demand }: { kind: DocKind; docs: DocumentFile[]; 
         <span className={cn('grid size-10 shrink-0 place-items-center rounded-lg', empty ? 'bg-surface-2 text-fg-subtle' : 'bg-primary-soft text-primary-ink')}>
           <Icon className="size-5" weight="regular" />
         </span>
-        <div className="min-w-0 flex-1 space-y-0.5">
+        <div className="min-w-0 flex-1 space-y-0.5 max-sm:basis-[60%]">
           <p className="flex flex-wrap items-center gap-2 font-medium text-fg">
             {meta.label}
             {empty && meta.recommended && <Badge tone="warning">Not added</Badge>}
@@ -101,7 +101,7 @@ function KindRow({ kind, docs, demand }: { kind: DocKind; docs: DocumentFile[]; 
           <p className="text-sm text-fg-muted">{meta.body}</p>
           {demand !== undefined && demand > 0 && <p className="text-xs text-fg-subtle">{demand >= 1 ? 'Asked for by every job' : `Asked for by ${Math.round(demand * 100)}% of your matches`}</p>}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
           <FromDrive kind={kind} label={meta.label} />
           <UploadButton kind={kind} variant={empty ? 'primary' : 'secondary'}>
             {empty ? 'Upload' : meta.multiple ? 'Add another' : 'Replace'}
@@ -187,7 +187,7 @@ function FileRow({ doc }: { doc: DocumentFile }) {
   }
 
   return (
-    <li className="flex flex-wrap items-center gap-3 rounded-lg bg-surface-2 px-3.5 py-2.5">
+    <li className="flex items-center gap-3 rounded-lg bg-surface-2 px-3.5 py-2.5 max-sm:pr-1">
       <FileIcon mime={doc.mime} />
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 truncate text-sm font-medium text-fg">
@@ -253,7 +253,7 @@ function RenameModal({ open, onOpenChange, doc, onSave }: { open: boolean; onOpe
         <Field label="Name">
           <Input value={label} onChange={(e) => setLabel(e.target.value)} autoFocus />
         </Field>
-        <div className="flex justify-end gap-2">
+        <div className="form-actions">
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

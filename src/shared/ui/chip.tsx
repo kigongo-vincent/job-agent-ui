@@ -25,7 +25,7 @@ export function Chip({ children, selected, onToggle, onRemove, icon, className }
       onClick={onToggle}
       transition={spring.snappy}
       className={cn(
-        'inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors duration-150',
+        'inline-flex h-8 items-center max-sm:h-9 gap-1.5 rounded-md px-3 text-sm font-medium transition-colors duration-150',
         selected ? 'bg-primary-soft text-primary-soft-fg' : interactive ? 'bg-surface-2 text-fg-muted hover:bg-surface-3 hover:text-fg' : 'bg-surface-3 text-fg',
         className,
       )}
@@ -42,7 +42,7 @@ export function Chip({ children, selected, onToggle, onRemove, icon, className }
             onRemove()
           }}
           onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onRemove()}
-          className="-mr-1 grid size-5 place-items-center rounded-sm text-fg-subtle hover:text-fg"
+          className="hit relative -mr-1 grid size-5 place-items-center rounded-sm text-fg-subtle hover:text-fg"
         >
           <X weight="bold" className="size-3" />
         </span>

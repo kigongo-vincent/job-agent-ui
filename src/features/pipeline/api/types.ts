@@ -1,3 +1,4 @@
+import type { AdvertSection } from '@/shared/ui'
 import type { DocKind } from '@/features/profile'
 
 /**
@@ -56,6 +57,8 @@ export type Draft = {
   to: string | null
   subject: string | null
   message: string | null
+  /** The employer's page, for jobs that can't be emailed. */
+  applyUrl?: string | null
   questions: DraftQuestion[]
   documents: DraftDocument[]
   /** The letter Njia wrote for this job; its PDF is attached to the cover letter slot. */
@@ -90,6 +93,7 @@ export type ApplicationDetail = Application & {
     deadline: string | null
     postedAt: string
     summary: string
+    sections: AdvertSection[]
     skills: string[]
   } | null
   email: { to: string; subject: string; message: string; sent: boolean; threadUrl: string | null } | null

@@ -4,6 +4,7 @@ import {
   Briefcase,
   Broadcast,
   CalendarCheck,
+  CaretRight,
   CheckCircle,
   Clock,
   DotsThree,
@@ -22,7 +23,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { motion } from 'motion/react'
 import { useState, type ReactNode } from 'react'
-import { fitOf, useApplyToJob, useJobs, useUnapplyJob, EMPTY_SEARCH, type Job } from '@/features/jobs'
+import { appliedNote, fitOf, useApplyToJob, useJobs, useUnapplyJob, EMPTY_SEARCH, type Job } from '@/features/jobs'
 import { openDraft, useApplications, useDeleteApplication, useRestoreApplication, type Application } from '@/features/pipeline'
 import { usePrep } from '@/features/prep'
 import { useSaveSettings, useSettings } from '@/features/settings'
@@ -205,6 +206,8 @@ function NeedsYou() {
   const restore = useRestoreApplication()
   const drafts = (apps ?? []).filter((a) => a.stage === 'draft')
 
+  const openOne = (a: Application) => (a.channel === 'manual' ? void navigate({ to: '/pipeline', search: { tab: 'draft' } }) : openDraft(a))
+
   const discard = async (a: Application) => {
     if (
       !(await confirm({
@@ -242,21 +245,23 @@ function NeedsYou() {
       ) : (
         <ul className="space-y-2">
           {drafts.map((a) => (
-            <li key={a.id} className="flex items-center gap-3 rounded-lg bg-surface-2 p-3">
+            <li key={a.id} className="relative flex items-center gap-3 rounded-lg bg-surface-2 p-3">
               <CompanyLogo name={a.company} src={a.companyLogo} size="sm" />
+              {/* Phones: the whole row opens the draft, so the title gets the room. */}
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-fg">{a.title}</p>
                 <p className="truncate text-xs text-fg-muted">
                   {a.company} · {a.needs ?? 'Needs your input'}
                 </p>
               </div>
-              <Button size="sm" onClick={() => (a.channel === 'manual' ? void navigate({ to: '/pipeline', search: { tab: 'draft' } }) : openDraft(a))}>
-                {a.missing > 0 ? 'Finish' : 'Review and send'}
+              <Button size="sm" className="max-sm:static max-sm:h-auto max-sm:bg-transparent max-sm:p-0 max-sm:text-primary-ink max-sm:before:absolute max-sm:before:inset-0" onClick={() => openOne(a)}>
+                <span className="max-sm:sr-only">{a.missing > 0 ? 'Finish' : a.channel === 'email' ? 'Review and send' : 'Open'}</span>
+                <CaretRight weight="bold" className="size-4 sm:hidden" />
               </Button>
               <Menu
                 label={`More for ${a.title}`}
                 trigger={
-                  <Button size="icon" variant="ghost" aria-label="More actions">
+                  <Button size="icon" variant="ghost" aria-label="More actions" className="max-sm:hidden">
                     <DotsThree weight="bold" className="size-5" />
                   </Button>
                 }
@@ -321,13 +326,12 @@ function MatchRow({ job }: { job: Job }) {
       <Button
         size="sm"
         variant="secondary"
-        leading={<PaperPlaneTilt />}
         loading={apply.isPending}
         onClick={() =>
           apply.mutate(job.id, {
             onSuccess: () =>
-              toast.success('Sent to the agent', {
-                body: `${job.title} · ${job.company}`,
+              toast.success('The agent is on it', {
+                body: appliedNote(job),
                 action: {
                   label: 'Undo',
                   onClick: () => unapply.mutate(job.id),

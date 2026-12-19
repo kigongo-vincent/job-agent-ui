@@ -21,7 +21,7 @@ import {
   Warning,
 } from '@phosphor-icons/react'
 import { useState } from 'react'
-import { Badge, Button, CompanyLogo, Drawer, Segmented, Skeleton } from '@/shared/ui'
+import { Advert, Badge, Bullets, Button, CompanyLogo, Drawer, Segmented, Skeleton } from '@/shared/ui'
 import { cn } from '@/shared/lib/cn'
 import { relativeTime, shortDate } from '@/shared/lib/format'
 import { useJobDetail } from '../api/queries'
@@ -140,26 +140,43 @@ function JobTab({ job }: { job: JobDetail }) {
         </p>
       </DetailSection>
 
-      <DetailSection title="About the role" icon={<Briefcase />}>
-        <p className="text-[0.9375rem] leading-relaxed text-fg">{job.summary}</p>
-      </DetailSection>
-
-      <DetailSection title="What you'll do" icon={<ListChecks />}>
-        <Bullets items={job.responsibilities} />
-      </DetailSection>
-
-      <DetailSection title="What they ask for" icon={<Target />}>
-        <Bullets items={job.requirements} />
-      </DetailSection>
-
-      {job.benefits.length > 0 && (
-        <DetailSection title="Benefits" icon={<Gift />}>
-          <div className="flex flex-wrap gap-2">
-            {job.benefits.map((b) => (
-              <Badge key={b}>{b}</Badge>
-            ))}
-          </div>
+      {job.sections.length > 0 ? (
+        <DetailSection title="The full posting" icon={<Briefcase />}>
+          <Advert sections={job.sections} />
         </DetailSection>
+      ) : (
+        <>
+          {job.summary && (
+            <DetailSection title="About the role" icon={<Briefcase />}>
+              <p className="text-[0.9375rem] leading-relaxed whitespace-pre-line text-fg">{job.summary}</p>
+            </DetailSection>
+          )}
+          {job.responsibilities.length > 0 && (
+            <DetailSection title="What you'll do" icon={<ListChecks />}>
+              <Bullets items={job.responsibilities} />
+            </DetailSection>
+          )}
+          {job.requirements.length > 0 && (
+            <DetailSection title="What they ask for" icon={<Target />}>
+              <Bullets items={job.requirements} />
+            </DetailSection>
+          )}
+          {job.benefits.length > 0 && (
+            <DetailSection title="Benefits" icon={<Gift />}>
+              <div className="flex flex-wrap gap-2">
+                {job.benefits.map((b) => (
+                  <Badge key={b}>{b}</Badge>
+                ))}
+              </div>
+            </DetailSection>
+          )}
+        </>
+      )}
+
+      {job.url && (
+        <a href={job.url} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-primary-ink">
+          See it on {job.source} <ArrowSquareOut className="size-4" />
+        </a>
       )}
     </div>
   )
@@ -220,19 +237,6 @@ function CompanyTab({ job }: { job: JobDetail }) {
         </Button>
       )}
     </div>
-  )
-}
-
-function Bullets({ items }: { items: string[] }) {
-  return (
-    <ul className="space-y-2">
-      {items.map((i) => (
-        <li key={i} className="flex gap-2.5 text-[0.9375rem] leading-relaxed text-fg">
-          <span className="mt-2.5 size-1.5 shrink-0 rounded-full bg-fg-subtle" />
-          {i}
-        </li>
-      ))}
-    </ul>
   )
 }
 

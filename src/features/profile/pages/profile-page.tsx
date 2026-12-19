@@ -21,14 +21,18 @@ export function ProfilePage() {
   return (
     <motion.div variants={stagger(0.05)} initial="initial" animate="animate" className="grid gap-4">
       <motion.header variants={fadeUp} className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-fg">Profile</h1>
-        <p className="text-[0.9375rem] text-fg-muted">What the agent knows about you, the documents it can send, and the jobs it looks for.</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-fg">
+          {/* Phones open one section at a time from the You tab, so name that section. */}
+          <span className="sm:hidden">{TABS.find((t) => t.value === tab)?.label}</span>
+          <span className="max-sm:hidden">Profile</span>
+        </h1>
+        <p className="max-sm:hidden text-[0.9375rem] text-fg-muted">What the agent knows about you, the documents it can send, and the jobs it looks for.</p>
       </motion.header>
 
       {/* Desktop: the sidebar sub-menu picks the section, so name it here. */}
       <h2 className="hidden text-lg font-semibold text-fg lg:block">{TABS.find((t) => t.value === tab)?.label}</h2>
-      {/* Phones only. */}
-      <motion.div variants={fadeUp} className="lg:hidden">
+      {/* Tablets only. */}
+      <motion.div variants={fadeUp} className="max-sm:hidden lg:hidden">
         <Segmented label="Profile section" value={tab} onChange={setTab} options={TABS} />
       </motion.div>
 
