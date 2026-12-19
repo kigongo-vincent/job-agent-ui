@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { authKeys, type GoogleGrants, type Session } from '@/features/auth'
+import { pickFromDrive } from '@/features/profile'
 import { http } from '@/lib/api'
 import { onboardingKeys } from './keys'
 import type { AutonomySettings, ManualProfileInput, MarketChoice, OnboardingState, OnboardingStep, Profile, SearchProfileDraft } from './types'
@@ -26,6 +27,21 @@ export const useUploadCv = () =>
     })
   })
 
+/** Picks a CV in Drive and reads it. Resolves with null when the picker is closed without choosing. */
+export function useCvFromDrive() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: [...onboardingKeys.all, 'drive-cv'],
+    mutationFn: async (onPicked: () => void) => {
+      const [fileId] = await pickFromDrive({ title: 'Pick your CV', only: 'cv' })
+      if (!fileId) return null
+      onPicked()
+      return http.post<OnboardingState>('/onboarding/cv/drive', { fileId }, { timeoutMs: 120_000 })
+    },
+    onSuccess: (state) => state && qc.setQueryData(onboardingKeys.state(), state),
+  })
+}
+
 export const useStartWithoutCv = () => useStateMutation('manual-profile', (input: ManualProfileInput) => http.post<OnboardingState>('/onboarding/manual-profile', input))
 
 export const useSaveProfile = () => useStateMutation('profile', (profile: Profile) => http.put<OnboardingState>('/onboarding/profile', profile))
@@ -39,10 +55,10 @@ export const useSaveAutonomy = () => useStateMutation('autonomy', (a: AutonomySe
 export const useGoToStep = () => useStateMutation('go-to', (step: OnboardingStep) => http.patch<OnboardingState>('/onboarding', { step }))
 
 /**
- * Request Gmail and Calendar scopes. The real API returns a Google consent URL
- * (incremental auth, SRS FR-AUTH-2); mock mode grants them immediately.
+ * Asks for Google access that sign-in didn't already grant, coming back to
+ * `step`. Answers at once, without a trip to Google, when it's all granted.
  */
-export function useConnectGoogle() {
+export function useConnectGoogle(step: OnboardingStep = 'connect') {
   const qc = useQueryClient()
   return useMutation({
     mutationKey: [...onboardingKeys.all, 'connect-google'],
@@ -53,7 +69,7 @@ export function useConnectGoogle() {
         state: OnboardingState
       }>('/integrations/google/authorize', {
         scopes,
-        returnTo: `${window.location.origin}/onboarding?step=connect`,
+        returnTo: `${window.location.origin}/onboarding?step=${step}`,
       }),
     onSuccess: ({ redirectUrl, grants, state }) => {
       if (redirectUrl) return window.location.assign(redirectUrl)

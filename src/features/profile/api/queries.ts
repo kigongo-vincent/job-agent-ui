@@ -1,7 +1,7 @@
 import { type QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { http } from '@/lib/api'
 import { profileKeys } from './keys'
-import { pickFromDrive, type PickerConfig } from '../lib/drive-picker'
+import { pickFromDrive } from '../lib/drive-picker'
 import type { DocKind, DocumentFile, DocumentPatch, DocumentsOverview, Preferences, Profile, UploadInput } from './types'
 
 /** Drafts recount what they're missing when documents change, so applications and Today refresh too. */
@@ -93,8 +93,7 @@ export function useImportFromDrive() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ kind, title }: { kind: DocKind; title: string }) => {
-      const config = await http.get<PickerConfig>('/integrations/google/picker')
-      const fileIds = await pickFromDrive(config, title)
+      const fileIds = await pickFromDrive({ title, multiple: true })
       if (!fileIds.length) return []
       return http.post<DocumentFile[]>('/documents/drive', { fileIds, kind }, { timeoutMs: 120_000 })
     },

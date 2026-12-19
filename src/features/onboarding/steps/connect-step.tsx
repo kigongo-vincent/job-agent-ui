@@ -48,8 +48,8 @@ export function ConnectStep({ onDone, onBack }: StepProps) {
   const [want, setWant] = useState<Record<keyof GoogleGrants, boolean>>({
     gmailSend: true,
     gmailRead: true,
-    calendar: false,
-    drive: false,
+    calendar: true,
+    drive: true,
   })
   const pending = SCOPES.filter((s) => want[s.key] && !grants?.[s.key]).map((s) => s.key)
   const anyGranted = !!grants && Object.values(grants).some(Boolean)
@@ -68,9 +68,11 @@ export function ConnectStep({ onDone, onBack }: StepProps) {
       onBack={onBack}
       error={connect.isError ? connect.error.message : skip.isError ? skip.error.message : null}
       secondary={
-        <Button type="button" variant="ghost" loading={skip.isPending} onClick={() => skip.mutate('done', { onSuccess: onDone })}>
-          {anyGranted ? 'Continue' : 'Skip for now'}
-        </Button>
+        pending.length > 0 ? (
+          <Button type="button" variant="ghost" loading={skip.isPending} onClick={() => skip.mutate('done', { onSuccess: onDone })}>
+            {anyGranted ? 'Continue without' : 'Skip for now'}
+          </Button>
+        ) : undefined
       }
       primary={
         pending.length > 0 ? (
@@ -85,7 +87,11 @@ export function ConnectStep({ onDone, onBack }: StepProps) {
           >
             Connect Google
           </Button>
-        ) : null
+        ) : (
+          <Button type="button" loading={skip.isPending} onClick={() => skip.mutate('done', { onSuccess: onDone })}>
+            Continue
+          </Button>
+        )
       }
     >
       <div className="space-y-2">

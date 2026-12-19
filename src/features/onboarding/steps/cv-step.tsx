@@ -3,9 +3,10 @@ import { FilePdf, MagicWand, UploadSimple } from '@phosphor-icons/react'
 import { useRef, useState, type DragEvent } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { Button, Field, Input, TagInput, Textarea } from '@/shared/ui'
+import { useSession } from '@/features/auth'
+import { Button, Field, GoogleDriveLogo, Input, TagInput, Textarea } from '@/shared/ui'
 import { cn } from '@/shared/lib/cn'
-import { useStartWithoutCv, useUploadCv } from '../api/mutations'
+import { useConnectGoogle, useCvFromDrive, useStartWithoutCv, useUploadCv } from '../api/mutations'
 import { ChoiceCard } from '../components/choice-card'
 import { StepFrame } from '../components/step-frame'
 import { useParts } from '../model/use-parts'
@@ -21,6 +22,11 @@ export function CvStep({ onDone }: StepProps) {
 
 function UploadMode({ onDone, onManual }: { onDone: StepProps['onDone']; onManual: () => void }) {
   const upload = useUploadCv()
+  const drive = useCvFromDrive()
+  const connect = useConnectGoogle('cv')
+  const driveGranted = useSession().data?.grants.drive
+  const [driveReading, setDriveReading] = useState(false)
+  const reading = upload.isPending || (drive.isPending && driveReading)
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
@@ -31,9 +37,19 @@ function UploadMode({ onDone, onManual }: { onDone: StepProps['onDone']; onManua
     if (!ACCEPT.includes(f.type)) return setLocalError('Please upload a PDF or Word (.docx) file.')
     if (f.size > MAX_MB * 1024 * 1024) return setLocalError(`That file is over ${MAX_MB} MB.`)
     setLocalError(null)
+    drive.reset()
     setFile(f)
     upload.mutate(f, { onSuccess: onDone })
   }
+  const fromDrive = () => {
+    setLocalError(null)
+    setFile(null)
+    upload.reset()
+    if (!driveGranted) return connect.mutate(['drive'])
+    setDriveReading(false)
+    drive.mutate(() => setDriveReading(true), { onSuccess: (state) => state && onDone(state) })
+  }
+  const driveError = drive.error && drive.error.message !== 'cancelled' ? drive.error.message : null
   const onDrop = (e: DragEvent) => {
     e.preventDefault()
     setDragging(false)
@@ -45,7 +61,7 @@ function UploadMode({ onDone, onManual }: { onDone: StepProps['onDone']; onManua
       step="cv"
       title="Start with your CV"
       description="We read it once to fill your profile, so you never type the same detail twice."
-      error={localError ?? (upload.isError ? upload.error.message : null)}
+      error={localError ?? upload.error?.message ?? driveError ?? connect.error?.message ?? null}
       primary={null}
     >
       <div
@@ -57,8 +73,8 @@ function UploadMode({ onDone, onManual }: { onDone: StepProps['onDone']; onManua
         onDrop={onDrop}
         className={cn('flex flex-col items-center gap-4 rounded-xl px-6 py-10 text-center transition-colors', dragging ? 'bg-primary-soft' : 'bg-surface-1')}
       >
-        <span className="grid size-11 place-items-center rounded-lg bg-surface-2 text-xl text-fg-muted">{upload.isPending ? <MagicWand className="animate-pulse" /> : <UploadSimple />}</span>
-        {upload.isPending ? (
+        <span className="grid size-11 place-items-center rounded-lg bg-surface-2 text-xl text-fg-muted">{reading ? <MagicWand className="animate-pulse" /> : <UploadSimple />}</span>
+        {reading ? (
           <div className="w-full max-w-56 space-y-3">
             <p className="text-sm font-medium text-fg">Reading {file?.name ?? 'your CV'}…</p>
             <div className="h-1 overflow-hidden rounded-full bg-surface-2">
@@ -71,9 +87,14 @@ function UploadMode({ onDone, onManual }: { onDone: StepProps['onDone']; onManua
               <p className="text-sm font-semibold text-fg">Drop your CV here</p>
               <p className="text-xs text-fg-muted">PDF or Word, up to {MAX_MB} MB</p>
             </div>
-            <Button type="button" variant="secondary" size="sm" onClick={() => inputRef.current?.click()} leading={<FilePdf className="size-4" />}>
-              Choose file
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button type="button" variant="secondary" size="sm" onClick={() => inputRef.current?.click()} leading={<FilePdf className="size-4" />}>
+                Choose file
+              </Button>
+              <Button type="button" variant="secondary" size="sm" loading={drive.isPending || connect.isPending} onClick={fromDrive} leading={<GoogleDriveLogo className="size-4" />}>
+                From Google Drive
+              </Button>
+            </div>
           </>
         )}
         <input ref={inputRef} type="file" accept=".pdf,.docx" className="sr-only" onChange={(e) => take(e.target.files?.[0])} />

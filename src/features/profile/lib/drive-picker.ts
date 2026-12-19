@@ -1,9 +1,12 @@
-// Opens Google's own file picker on the user's Drive. The browser asks Google
-// for a short-lived token that can only reach files the user picks; the API
-// never hands its stored Google token to the page.
+// Opens Google's own file picker on the user's Drive with a short-lived token
+// that can only reach files the user picks. The API issues it from the access
+// already granted; only when it can't does the browser ask Google itself.
+import { http } from '@/lib/api'
 
-export type PickerConfig = { clientId: string; apiKey: string; appId: string; loginHint: string }
+type PickerConfig = { clientId: string; apiKey: string; appId: string; loginHint: string }
 
+type PickerToken = { value: string; expiresIn: number }
+export type PickOptions = { title: string; multiple?: boolean; only?: 'cv' }
 type TokenResponse = { access_token?: string; error?: string }
 type PickerDoc = { id: string }
 type PickerData = { action: string; docs?: PickerDoc[] }
@@ -50,14 +53,8 @@ function script(src: string) {
   return p
 }
 
-const MIME_TYPES = [
-  'application/pdf',
-  'application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'image/png',
-  'image/jpeg',
-  'application/vnd.google-apps.document',
-].join(',')
+const CV_TYPES = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.google-apps.document']
+const ALL_TYPES = [...CV_TYPES, 'image/png', 'image/jpeg']
 
 // Kept for the session (not just this page), so a reload doesn't send people
 // back through Google. It only reaches files the user picks or Njia made.
@@ -73,9 +70,16 @@ function savedToken(hint: string) {
   }
 }
 
-function accessToken(google: GoogleGlobal, config: PickerConfig) {
+function keep(value: string, seconds: number, hint: string) {
+  sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ value, hint, expires: Date.now() + Math.max(seconds - 300, 0) * 1000 } satisfies Saved))
+  return value
+}
+
+async function accessToken(google: GoogleGlobal, config: PickerConfig) {
   const saved = savedToken(config.loginHint)
-  if (saved) return Promise.resolve(saved)
+  if (saved) return saved
+  const issued = await http.post<PickerToken>('/integrations/google/picker/token').catch(() => null)
+  if (issued?.value) return keep(issued.value, issued.expiresIn, config.loginHint)
   return new Promise<string>((resolve, reject) => {
     google.accounts.oauth2
       .initTokenClient({
@@ -86,8 +90,7 @@ function accessToken(google: GoogleGlobal, config: PickerConfig) {
         login_hint: config.loginHint,
         callback: (r) => {
           if (!r.access_token) return reject(new Error(r.error ?? 'Google didn’t allow Drive access.'))
-          sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ value: r.access_token, expires: Date.now() + 50 * 60_000, hint: config.loginHint } satisfies Saved))
-          resolve(r.access_token)
+          resolve(keep(r.access_token, 3600, config.loginHint))
         },
         error_callback: (e) => reject(new Error(e.type === 'popup_closed' ? 'cancelled' : 'Google didn’t open. Allow pop-ups for this site and try again.')),
       })
@@ -96,7 +99,8 @@ function accessToken(google: GoogleGlobal, config: PickerConfig) {
 }
 
 /** Resolves with the IDs of the files picked, or an empty list when cancelled. */
-export async function pickFromDrive(config: PickerConfig, title: string): Promise<string[]> {
+export async function pickFromDrive({ title, multiple = false, only }: PickOptions): Promise<string[]> {
+  const config = await http.get<PickerConfig>('/integrations/google/picker')
   await Promise.all([script('https://accounts.google.com/gsi/client'), script('https://apis.google.com/js/api.js')])
   await new Promise<void>((resolve) => window.gapi!.load('picker', resolve))
   const google = window.google!
@@ -104,11 +108,11 @@ export async function pickFromDrive(config: PickerConfig, title: string): Promis
 
   return new Promise<string[]>((resolve) => {
     const view = new google.picker.DocsView()
-    view.setMimeTypes(MIME_TYPES)
+    view.setMimeTypes((only === 'cv' ? CV_TYPES : ALL_TYPES).join(','))
     view.setIncludeFolders(true)
-    new google.picker.PickerBuilder()
-      .addView(view)
-      .enableFeature(google.picker.Feature.MULTISELECT_ENABLED)
+    const builder = new google.picker.PickerBuilder().addView(view)
+    if (multiple) builder.enableFeature(google.picker.Feature.MULTISELECT_ENABLED)
+    builder
       .setOAuthToken(oauth)
       .setDeveloperKey(config.apiKey)
       .setAppId(config.appId)
