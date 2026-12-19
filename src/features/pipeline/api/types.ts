@@ -107,6 +107,31 @@ export type Draft = {
   canFill?: boolean;
 };
 
+/** GET /applications/:id/form-page: the employer's page, and what to put in its form. */
+export type FormPageInfo = {
+  url: string;
+  /** Their site lets Njia show it. */
+  framed: boolean;
+  /** The extension may fill it in. */
+  fillable: boolean;
+  details: { label: string; answer: string }[];
+  files: { id: string; label: string; fileName: string }[];
+};
+
+/** One page of a form, as the extension reads it. */
+export type FormPage = {
+  url: string;
+  title: string;
+  heading: string;
+  fields: { id: string; label: string; value?: string }[];
+  next: string;
+  submit: string;
+  password: boolean;
+};
+
+/** What goes into one field; the extension fills it in. */
+export type FieldAnswer = { id: string; kind: string; value?: string };
+
 export type CoverLetterTone = "warm" | "formal" | "brief";
 
 export type CoverLetter = {

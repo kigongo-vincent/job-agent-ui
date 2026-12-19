@@ -19,6 +19,12 @@ All config goes through `src/config/env.ts`, which validates it at boot (zod). S
 | `VITE_AUTH_GOOGLE_PATH` | API path that starts Google OAuth. |
 | `VITE_APP_NAME` | Product name (used in UI and PWA manifest). |
 
+## Browser extension
+
+`extension/` fills in employers' forms opened from Njia, in the user's own browser. It never presses send.
+To try it: `chrome://extensions` → turn on Developer mode → Load unpacked → pick `extension/`.
+`extension/page.js` is a copy of the API's `support/formfill/page.js`; change it there first.
+
 ## Structure (feature-based)
 
 ```

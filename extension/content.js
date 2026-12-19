@@ -1,0 +1,24 @@
+// Runs in Njia's own page and passes messages between it and the extension.
+// Njia's page signs in and talks to its API; the extension never does.
+;(() => {
+  if (globalThis.njiaBridge) return
+  globalThis.njiaBridge = true
+
+  const tell = (message) => window.postMessage({ njia: 'extension', ...message }, location.origin)
+
+  window.addEventListener('message', async (e) => {
+    if (e.source !== window || e.origin !== location.origin || e.data?.njia !== 'page') return
+    const { id, type, at, answers } = e.data
+    try {
+      tell({ id, result: await chrome.runtime.sendMessage({ type, at, answers }) })
+    } catch {
+      // The extension was updated or removed since this page opened.
+      tell({ id, error: 'Refresh this page, then try again.' })
+    }
+  })
+
+  chrome.runtime.onMessage.addListener((message) => tell({ event: message }))
+
+  document.documentElement.dataset.njiaExtension = chrome.runtime.getManifest().version
+  tell({ event: { type: 'ready' } })
+})()

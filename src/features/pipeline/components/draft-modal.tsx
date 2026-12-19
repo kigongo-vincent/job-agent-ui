@@ -53,12 +53,13 @@ import type {
   DraftUpdate,
 } from "../api/types";
 import { formBusy, formMaybeSent, formRead } from "../model/form";
+import { openSite } from "../model/site-store";
 import { CoverLetterPanel } from "./cover-letter-panel";
 
 const CHANNEL = {
   email: "Sent by email from your Gmail",
-  form: "You apply on their site",
-  ats: "You apply on their site",
+  form: "You send it on their form",
+  ats: "You send it on their form",
   manual: "Added by you",
 } as const;
 
@@ -250,6 +251,22 @@ function Body({
           });
         },
         onError: (e) => toast.error("Couldn’t start", { body: e.message }),
+      },
+    );
+
+  // Their form opens inside Njia, with these answers at hand.
+  const onSite =
+    !!draft.applyUrl &&
+    !byEmail &&
+    draft.channel !== "manual" &&
+    draft.by !== "hand" &&
+    draft.by !== "email";
+  const onOpenSite = () =>
+    save.mutate(
+      { id: app.id, update },
+      {
+        onSuccess: () => (onDone(), openSite(app)),
+        onError: (e) => toast.error("Couldn’t save", { body: e.message }),
       },
     );
 
@@ -676,11 +693,13 @@ function Body({
         </Button>
         {canFill && (left === 0 || !formRead(form)) ? (
           <>
-            {draft.applyUrl && (
-              <Button variant="secondary" asChild>
-                <a href={draft.applyUrl} target="_blank" rel="noreferrer">
-                  Open their site <ArrowSquareOut className="size-4" />
-                </a>
+            {onSite && (
+              <Button
+                variant="secondary"
+                onClick={onOpenSite}
+                loading={save.isPending}
+              >
+                Open their form
               </Button>
             )}
             <Button
@@ -705,17 +724,27 @@ function Body({
             >
               I’ve applied
             </Button>
-            {draft.applyUrl && (
-              <Button asChild>
-                <a href={draft.applyUrl} target="_blank" rel="noreferrer">
-                  {draft.by === "hand"
-                    ? "See the advert"
-                    : draft.by === "email"
-                      ? "Get the address"
-                      : "Apply on their site"}{" "}
-                  <ArrowSquareOut weight="bold" className="size-4" />
-                </a>
+            {onSite ? (
+              <Button
+                onClick={onOpenSite}
+                loading={save.isPending}
+                trailing={<ArrowRight className="size-4" />}
+              >
+                Open their form
               </Button>
+            ) : (
+              draft.applyUrl && (
+                <Button asChild>
+                  <a href={draft.applyUrl} target="_blank" rel="noreferrer">
+                    {draft.by === "hand"
+                      ? "See the advert"
+                      : draft.by === "email"
+                        ? "Get the address"
+                        : "Apply on their site"}{" "}
+                    <ArrowSquareOut weight="bold" className="size-4" />
+                  </a>
+                </Button>
+              )
             )}
           </>
         ) : left === 0 ? (

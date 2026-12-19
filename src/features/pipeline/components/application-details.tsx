@@ -38,6 +38,7 @@ import {
 import { formBusy, formRead } from "../model/form";
 import { closeDetails, useDetailsHost } from "../model/details-store";
 import { openDraft } from "../model/draft-store";
+import { openSite } from "../model/site-store";
 import { STAGE } from "../model/stage-meta";
 import { useAppActions } from "../model/use-app-actions";
 import { SendCountdown } from "./send-countdown";
@@ -415,7 +416,15 @@ function Sent({ app }: { app: ApplicationDetail }) {
               : "You send this one yourself, the way the advert asks. Njia has your answers and files ready."
             : "You sent this one yourself. Njia can’t see it, so replies arrive by email."}
         </p>
-        {app.job?.applyUrl && (
+        {app.job?.applyUrl && app.stage === "draft" && app.missing === 0 ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => (closeDetails(), openSite(app))}
+          >
+            Open the form
+          </Button>
+        ) : app.job?.applyUrl && (
           <Button
             size="sm"
             variant="secondary"

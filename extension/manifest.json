@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Njia",
+  "version": "1.0.0",
+  "description": "Fills in job application forms you open from Njia. You check them and send them.",
+  "minimum_chrome_version": "111",
+  "icons": { "128": "icon.png" },
+  "action": { "default_title": "Fill in this form with Njia", "default_icon": "icon.png" },
+  "permissions": ["scripting", "storage"],
+  "host_permissions": ["https://*/*", "http://*/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://njia.bvrdesign.africa/*", "http://localhost:5173/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

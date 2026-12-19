@@ -12,6 +12,9 @@ import type {
   CoverLetterTone,
   Draft,
   DraftUpdate,
+  FieldAnswer,
+  FormPage,
+  FormPageInfo,
   NewApplication,
   Stage,
 } from "./types";
@@ -230,6 +233,29 @@ export function useFillForm() {
     },
   });
 }
+
+/** The employer's page for the modal. The server asks their site whether it may be shown there. */
+export const useFormPage = (id: string | null) =>
+  useQuery({
+    queryKey: [...pipelineKeys.all, "form-page", id],
+    queryFn: ({ signal }) =>
+      http.get<FormPageInfo>(`/applications/${id}/form-page`, {
+        signal,
+        timeoutMs: 40_000,
+      }),
+    enabled: !!id,
+    gcTime: 0,
+    // A new address would reload the frame and lose what's typed in it.
+    staleTime: Infinity,
+  });
+
+/** Answers for a page of their form. The linked AI may be asked, so it can take a while. */
+export const answerForm = (id: string, page: FormPage) =>
+  http.post<{ answers: FieldAnswer[]; left: string[] }>(
+    `/applications/${id}/form-answers`,
+    page,
+    { timeoutMs: 100_000 },
+  );
 
 /** Save and send. The API checks every required answer and document is there (422 otherwise). */
 export function useSendDraft() {
