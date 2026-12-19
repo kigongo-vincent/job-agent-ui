@@ -1,5 +1,6 @@
 import { CaretDown, ChatCircleText, EnvelopeSimple, MagnifyingGlass } from '@phosphor-icons/react'
 import { useState } from 'react'
+import { env } from '@/config/env'
 import { Button, Drawer, Input } from '@/shared/ui'
 
 const FAQ: { q: string; a: string; topic: string }[] = [
@@ -73,14 +74,16 @@ export function HelpDrawer({ open, onOpenChange, onFeedback }: { open: boolean; 
           <Button variant="secondary" leading={<ChatCircleText weight="regular" />} onClick={onFeedback} className="flex-1">
             Send feedback
           </Button>
-          <Button variant="secondary" leading={<EnvelopeSimple weight="regular" />} className="flex-1" asChild>
-            <a href="mailto:support@example.com?subject=Njia%20support">Email support</a>
-          </Button>
+          {env.supportEmail && (
+            <Button variant="secondary" leading={<EnvelopeSimple weight="regular" />} className="flex-1" asChild>
+              <a href={`mailto:${env.supportEmail}?subject=Njia%20support`}>Email support</a>
+            </Button>
+          )}
         </div>
       }
     >
       {hits.length === 0 ? (
-        <p className="py-8 text-center text-sm text-fg-muted">No answers match “{q}”. Try other words, or email support.</p>
+        <p className="py-8 text-center text-sm text-fg-muted">No answers match “{q}”. Try other words, or send feedback.</p>
       ) : (
         <div className="space-y-6">
           {topics.map((t) => (

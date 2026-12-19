@@ -1,6 +1,7 @@
 import { motion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
+import { env } from '@/config/env'
 import { Logo, Photo } from '@/shared/ui'
 import { fadeUp, stagger } from '@/shared/lib/motion'
 
@@ -63,10 +64,15 @@ export function AuthLayout({ icon, title, subtitle, children, aside }: Props) {
           )}
         </motion.div>
         <p className="text-center text-xs text-fg-subtle">
-          Designed and built by Vincent Kigongo ·{' '}
-          <a href="mailto:support@example.com" className="hover:text-fg-muted hover:underline">
-            support@example.com
-          </a>
+          Designed and built by Vincent Kigongo
+          {env.supportEmail && (
+            <>
+              {' · '}
+              <a href={`mailto:${env.supportEmail}`} className="hover:text-fg-muted hover:underline">
+                {env.supportEmail}
+              </a>
+            </>
+          )}
         </p>
       </section>
     </main>

@@ -8,6 +8,8 @@ const schema = z.object({
     .default('')
     .transform((u) => u.replace(/\/+$/, '')),
   VITE_AUTH_GOOGLE_PATH: z.string().startsWith('/').default('/api/v1/auth/google/start'),
+  /** Where "Email support" writes to. Empty hides it. */
+  VITE_SUPPORT_EMAIL: z.union([z.email(), z.literal('')]).default(''),
 })
 
 const parsed = schema.safeParse(import.meta.env)
@@ -24,5 +26,6 @@ export const env = {
   apiUrl: parsed.data.VITE_API_URL,
   apiBase: `${parsed.data.VITE_API_URL}/api/v1`,
   googleAuthUrl: `${parsed.data.VITE_API_URL}${parsed.data.VITE_AUTH_GOOGLE_PATH}`,
+  supportEmail: parsed.data.VITE_SUPPORT_EMAIL,
   isDev: import.meta.env.DEV,
 } as const
