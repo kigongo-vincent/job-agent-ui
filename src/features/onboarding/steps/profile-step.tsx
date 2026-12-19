@@ -1,10 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Buildings, GraduationCap, Trash } from '@phosphor-icons/react'
+import { Buildings, GraduationCap, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { useReadCv } from '@/features/profile'
+import { EducationModal, ExperienceModal, newEducation, newExperience, period, upsert, useReadCv } from '@/features/profile'
 import { Badge, Button, Field, Input, TagInput, Textarea } from '@/shared/ui'
 import { useSaveProfile } from '../api/mutations'
 import type { Education, Experience, Profile } from '../api/types'
@@ -30,14 +30,6 @@ const PART_FIELDS: Record<(typeof PARTS)[number], (keyof Form)[]> = {
   history: [],
 }
 
-const fmt = (ym: string | null) =>
-  ym
-    ? new Date(`${ym}-01`).toLocaleDateString(undefined, {
-        month: 'short',
-        year: 'numeric',
-      })
-    : 'Present'
-
 export function ProfileStep({ state, onDone, onBack }: StepProps) {
   const profile = state.profile as Profile // guaranteed by the server once the CV step is done
   const save = useSaveProfile()
@@ -45,6 +37,8 @@ export function ProfileStep({ state, onDone, onBack }: StepProps) {
   const [skills, setSkills] = useState(profile.skills.map((s) => s.name))
   const [experience, setExperience] = useState<Experience[]>(profile.experience)
   const [education, setEducation] = useState<Education[]>(profile.education)
+  const [editingExp, setEditingExp] = useState<Experience | null>(null)
+  const [editingEdu, setEditingEdu] = useState<Education | null>(null)
   const { register, handleSubmit, trigger, formState, reset } = useForm<Form>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -86,11 +80,11 @@ export function ProfileStep({ state, onDone, onBack }: StepProps) {
     },
     skills: {
       title: 'Your skills',
-      description: 'Remove anything you would not want to be asked about in an interview.',
+      description: 'Add what’s missing, and remove anything you would not want to be asked about in an interview.',
     },
     history: {
       title: 'Experience and education',
-      description: 'Remove anything that should not be on your CV. You can edit the details later in the CV builder.',
+      description: 'Tap an entry to fix it, or add what’s missing.',
     },
   }[parts.part]
 
@@ -172,8 +166,11 @@ export function ProfileStep({ state, onDone, onBack }: StepProps) {
             rows={experience.map((x) => ({
               id: x.id,
               primary: x.title,
-              secondary: `${x.company} · ${fmt(x.start)} – ${fmt(x.end)}`,
+              secondary: [x.company, period(x.start, x.end)].filter(Boolean).join(' · '),
             }))}
+            addLabel="Add role"
+            onAdd={() => setEditingExp(newExperience())}
+            onEdit={(id) => setEditingExp(experience.find((x) => x.id === id) ?? null)}
             onRemove={(id) => setExperience((xs) => xs.filter((x) => x.id !== id))}
           />
           <RowList
@@ -183,10 +180,15 @@ export function ProfileStep({ state, onDone, onBack }: StepProps) {
             rows={education.map((x) => ({
               id: x.id,
               primary: x.degree,
-              secondary: `${x.school} · ${fmt(x.start)} – ${fmt(x.end)}`,
+              secondary: [x.school, period(x.start, x.end)].filter(Boolean).join(' · '),
             }))}
+            addLabel="Add education"
+            onAdd={() => setEditingEdu(newEducation())}
+            onEdit={(id) => setEditingEdu(education.find((x) => x.id === id) ?? null)}
             onRemove={(id) => setEducation((xs) => xs.filter((x) => x.id !== id))}
           />
+          {editingExp && <ExperienceModal key={editingExp.id} value={editingExp} onClose={() => setEditingExp(null)} onSave={(x) => setExperience((xs) => upsert(xs, x))} />}
+          {editingEdu && <EducationModal key={editingEdu.id} value={editingEdu} onClose={() => setEditingEdu(null)} onSave={(x) => setEducation((xs) => upsert(xs, x))} />}
         </div>
       )}
     </StepFrame>
@@ -194,22 +196,40 @@ export function ProfileStep({ state, onDone, onBack }: StepProps) {
 }
 
 type Row = { id: string; primary: string; secondary: string }
+type RowListProps = {
+  label: string
+  icon: ReactNode
+  rows: Row[]
+  empty: string
+  addLabel: string
+  onAdd: () => void
+  onEdit: (id: string) => void
+  onRemove: (id: string) => void
+}
 
-function RowList({ label, icon, rows, empty, onRemove }: { label: string; icon: ReactNode; rows: Row[]; empty: string; onRemove: (id: string) => void }) {
+function RowList({ label, icon, rows, empty, addLabel, onAdd, onEdit, onRemove }: RowListProps) {
   return (
     <section className="space-y-2">
-      <h2 className="text-xs font-medium uppercase tracking-wider text-fg-subtle">{label}</h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-xs font-medium uppercase tracking-wider text-fg-subtle">{label}</h2>
+        <Button type="button" size="sm" variant="ghost" leading={<Plus />} onClick={onAdd}>
+          {addLabel}
+        </Button>
+      </div>
       {rows.length === 0 && <p className="text-sm text-fg-muted">{empty}</p>}
       <ul className="space-y-1.5">
         <AnimatePresence initial={false}>
           {rows.map((r) => (
-            <motion.li key={r.id} layout exit={{ opacity: 0, height: 0 }} className="group flex items-center gap-3 rounded-lg bg-surface-1 p-2.5">
-              <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-2 text-fg-muted">{icon}</span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-fg">{r.primary}</p>
-                <p className="truncate text-xs text-fg-muted">{r.secondary}</p>
-              </div>
-              <Button type="button" size="icon" variant="ghost" aria-label={`Remove ${r.primary}`} onClick={() => onRemove(r.id)} className="opacity-50 group-hover:opacity-100">
+            <motion.li key={r.id} layout exit={{ opacity: 0, height: 0 }} className="flex items-center gap-1 rounded-lg bg-surface-1 p-2.5">
+              <button type="button" onClick={() => onEdit(r.id)} aria-label={`Edit ${r.primary}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left">
+                <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-2 text-fg-muted">{icon}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-fg">{r.primary}</span>
+                  <span className="block truncate text-xs text-fg-muted">{r.secondary}</span>
+                </span>
+                <PencilSimple className="size-4 shrink-0 text-fg-subtle" />
+              </button>
+              <Button type="button" size="icon" variant="ghost" aria-label={`Remove ${r.primary}`} onClick={() => onRemove(r.id)}>
                 <Trash className="size-4" />
               </Button>
             </motion.li>

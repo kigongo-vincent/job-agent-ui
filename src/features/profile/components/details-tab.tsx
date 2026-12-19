@@ -3,14 +3,13 @@ import { useState } from 'react'
 import type { Education, Experience } from '@/features/onboarding'
 import { confirm } from '@/shared/lib/confirm'
 import { toast } from '@/shared/lib/toast'
-import { Button, EmptyState, Field, Input, Menu, MenuItem, Modal, Skeleton, TagInput, Textarea } from '@/shared/ui'
+import { Button, EmptyState, Field, Input, Menu, MenuItem, Skeleton, TagInput, Textarea } from '@/shared/ui'
 import { useProfile, useReadCv, useSaveProfile } from '../api/queries'
 import type { Profile } from '../api/types'
+import { newEducation, newExperience, period, upsert } from '../model/history'
+import { EducationModal, ExperienceModal } from './history-modals'
 import { SaveBar } from './save-bar'
 import { Section } from './section'
-
-const ym = (v: string | null) => (v ? new Date(`${v}-01`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : 'Present')
-const newId = () => crypto.randomUUID().slice(0, 8)
 
 export function DetailsTab() {
   const { data, isPending, isError, error } = useProfile()
@@ -103,7 +102,7 @@ function Editor({ saved }: { saved: Profile }) {
         title="Experience"
         sub="Most recent first."
         aside={
-          <Button size="sm" variant="secondary" leading={<Plus />} onClick={() => setEditingExp({ id: newId(), title: '', company: '', start: '', end: null, highlights: [] })}>
+          <Button size="sm" variant="secondary" leading={<Plus />} onClick={() => setEditingExp(newExperience())}>
             Add role
           </Button>
         }
@@ -117,7 +116,7 @@ function Editor({ saved }: { saved: Profile }) {
                 key={x.id}
                 icon={<Briefcase />}
                 title={`${x.title} · ${x.company}`}
-                meta={`${ym(x.start)} – ${ym(x.end)}${x.highlights.length ? ` · ${x.highlights.length} highlight${x.highlights.length === 1 ? '' : 's'}` : ''}`}
+                meta={`${period(x.start, x.end)}${x.highlights.length ? ` · ${x.highlights.length} highlight${x.highlights.length === 1 ? '' : 's'}` : ''}`}
                 onEdit={() => setEditingExp(x)}
                 onRemove={() => void removeItem('this role', p.experience, x, 'experience')}
               />
@@ -129,7 +128,7 @@ function Editor({ saved }: { saved: Profile }) {
       <Section
         title="Education"
         aside={
-          <Button size="sm" variant="secondary" leading={<Plus />} onClick={() => setEditingEdu({ id: newId(), school: '', degree: '', start: '', end: null })}>
+          <Button size="sm" variant="secondary" leading={<Plus />} onClick={() => setEditingEdu(newEducation())}>
             Add education
           </Button>
         }
@@ -143,7 +142,7 @@ function Editor({ saved }: { saved: Profile }) {
                 key={x.id}
                 icon={<GraduationCap />}
                 title={`${x.degree} · ${x.school}`}
-                meta={`${ym(x.start)} – ${ym(x.end)}`}
+                meta={period(x.start, x.end)}
                 onEdit={() => setEditingEdu(x)}
                 onRemove={() => void removeItem('this entry', p.education, x, 'education')}
               />
@@ -218,14 +217,14 @@ function Editor({ saved }: { saved: Profile }) {
         <ExperienceModal
           value={editingExp}
           onClose={() => setEditingExp(null)}
-          onSave={(x) => set('experience', p.experience.some((e) => e.id === x.id) ? p.experience.map((e) => (e.id === x.id ? x : e)) : [x, ...p.experience])}
+          onSave={(x) => set('experience', upsert(p.experience, x))}
         />
       )}
       {editingEdu && (
         <EducationModal
           value={editingEdu}
           onClose={() => setEditingEdu(null)}
-          onSave={(x) => set('education', p.education.some((e) => e.id === x.id) ? p.education.map((e) => (e.id === x.id ? x : e)) : [x, ...p.education])}
+          onSave={(x) => set('education', upsert(p.education, x))}
         />
       )}
     </>
@@ -256,95 +255,5 @@ function ItemRow({ icon, title, meta, onEdit, onRemove }: { icon: React.ReactNod
         </MenuItem>
       </Menu>
     </li>
-  )
-}
-
-function Dates({ start, end, onStart, onEnd }: { start: string; end: string | null; onStart: (v: string) => void; onEnd: (v: string | null) => void }) {
-  return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <Field label="Started">
-        <Input type="month" value={start} onChange={(e) => onStart(e.target.value)} />
-      </Field>
-      <Field label="Ended" hint={end === null ? 'Leave empty if you’re still here.' : undefined}>
-        <Input type="month" value={end ?? ''} onChange={(e) => onEnd(e.target.value || null)} />
-      </Field>
-    </div>
-  )
-}
-
-function ModalActions({ onCancel, disabled, isNew }: { onCancel: () => void; disabled: boolean; isNew: boolean }) {
-  return (
-    <div className="form-actions">
-      <Button type="button" variant="ghost" onClick={onCancel}>
-        Cancel
-      </Button>
-      <Button type="submit" disabled={disabled}>
-        {isNew ? 'Add' : 'Done'}
-      </Button>
-    </div>
-  )
-}
-
-function ExperienceModal({ value, onClose, onSave }: { value: Experience; onClose: () => void; onSave: (x: Experience) => void }) {
-  const [x, setX] = useState(value)
-  const [bullets, setBullets] = useState(value.highlights.join('\n'))
-  const isNew = !value.title
-  return (
-    <Modal open onOpenChange={(o) => !o && onClose()} title={isNew ? 'Add a role' : 'Edit role'}>
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault()
-          onSave({
-            ...x,
-            highlights: bullets
-              .split('\n')
-              .map((b) => b.replace(/^[-•]\s*/, '').trim())
-              .filter(Boolean),
-          })
-          onClose()
-        }}
-      >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Job title">
-            <Input value={x.title} onChange={(e) => setX({ ...x, title: e.target.value })} autoFocus />
-          </Field>
-          <Field label="Company">
-            <Input value={x.company} onChange={(e) => setX({ ...x, company: e.target.value })} />
-          </Field>
-        </div>
-        <Dates start={x.start} end={x.end} onStart={(start) => setX({ ...x, start })} onEnd={(end) => setX({ ...x, end })} />
-        <Field label="Highlights" hint="One per line. Results and numbers work best." optional>
-          <Textarea value={bullets} onChange={(e) => setBullets(e.target.value)} placeholder={'Cut payment failures by 30%\nLed a team of 4'} />
-        </Field>
-        <ModalActions onCancel={onClose} disabled={!x.title.trim() || !x.company.trim() || !x.start} isNew={isNew} />
-      </form>
-    </Modal>
-  )
-}
-
-function EducationModal({ value, onClose, onSave }: { value: Education; onClose: () => void; onSave: (x: Education) => void }) {
-  const [x, setX] = useState(value)
-  const isNew = !value.school
-  return (
-    <Modal open onOpenChange={(o) => !o && onClose()} title={isNew ? 'Add education' : 'Edit education'}>
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault()
-          onSave(x)
-          onClose()
-        }}
-      >
-        <Field label="Qualification">
-          <Input value={x.degree} onChange={(e) => setX({ ...x, degree: e.target.value })} placeholder="BSc Computer Science" autoFocus />
-        </Field>
-        <Field label="School">
-          <Input value={x.school} onChange={(e) => setX({ ...x, school: e.target.value })} placeholder="Makerere University" />
-        </Field>
-        <Dates start={x.start} end={x.end} onStart={(start) => setX({ ...x, start })} onEnd={(end) => setX({ ...x, end })} />
-        <ModalActions onCancel={onClose} disabled={!x.degree.trim() || !x.school.trim() || !x.start} isNew={isNew} />
-      </form>
-    </Modal>
   )
 }

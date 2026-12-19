@@ -37,7 +37,7 @@ export function SystemPage() {
           <Panel title="Services" sub="What's switched on. Settings live in the API's .env file.">
             <ul className="space-y-2">
               <Service icon={<EnvelopeSimple />} name="Google sign-in, Gmail and Calendar" on={data.google} detail={data.google ? 'GOOGLE_CLIENT_ID is set' : 'Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET'} />
-              <Service icon={<FileText />} name="CV reading" on={data.cvParsing} detail={data.cvParsing ? 'ANTHROPIC_API_KEY is set' : 'Set ANTHROPIC_API_KEY; until then people fill their profile in by hand'} />
+              <Service icon={<FileText />} name="CV reading" on={data.cvParsing} detail={data.cvParsing ? 'An AI model is set up' : 'Set up a model under AI; until then people fill their profile in by hand'} />
               <Service icon={<Cloud />} name="File storage" on detail={`${STORAGE[data.storage] ?? data.storage} (STORAGE_DRIVER=${data.storage})`} />
               <Service icon={<ArrowsClockwise />} name="Web app address" on detail={data.frontendUrl} />
             </ul>

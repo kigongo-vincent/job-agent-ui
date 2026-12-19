@@ -5,3 +5,5 @@ export { profileQuery, documentsQuery, preferencesQuery, useDocuments, useProfil
 export { DOC_META, ACCEPT, checkFile, formatBytes } from './model/docs'
 export { UploadButton } from './components/upload-button'
 export { pickFromDrive } from './lib/drive-picker'
+export { newEducation, newExperience, period, upsert } from './model/history'
+export { EducationModal, ExperienceModal } from './components/history-modals'

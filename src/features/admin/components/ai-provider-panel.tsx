@@ -21,6 +21,9 @@ const KEY_SOURCE = { app: 'Saved', env: 'From the server .env', '': 'Not set yet
 const DEFAULT_CLAUDE = 'claude-opus-5-5'
 const LINK_RE = /^https?:\/\/\S+$/
 
+/** Links whose API can search the web. Keep in step with CanSearch in the API. */
+const SEARCHES_WEB = /^https?:\/\/(api\.groq\.com|openrouter\.ai)(\/|$)/i
+
 /** Speech, embedding and moderation models, which can't read CVs or write letters. */
 const NOT_CHAT = /whisper|orpheus|tts|embed|guard|rerank|moderation/i
 
@@ -203,7 +206,7 @@ export function AIProviderPanel({ provider }: { provider: AIProvider }) {
           </p>
         )}
       </div>
-      {openai && <p className="text-sm text-fg-muted">These models read CVs as plain text, so complex layouts may lose detail. Web job search needs Anthropic.</p>}
+      {openai && <p className="text-sm text-fg-muted">These models read CVs as plain text, so complex layouts may lose detail. {SEARCHES_WEB.test(form.baseUrl.trim()) ? 'Web job search works on this link.' : 'This link can’t search the web for jobs; Anthropic, Groq and OpenRouter can.'}</p>}
     </Panel>
   )
 }
