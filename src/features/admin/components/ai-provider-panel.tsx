@@ -50,7 +50,7 @@ export function AIProviderPanel({ provider }: { provider: AIProvider }) {
   const link = useDebouncedValue(form.baseUrl.trim(), 500)
   const key = useDebouncedValue(form.apiKey.trim(), 500)
   const savedKey = form.provider === provider.name && provider.keySource !== ''
-  const models = useAIModels({ provider: form.provider, baseUrl: link, apiKey: key, enabled: openai ? LINK_RE.test(link) : Boolean(key) || savedKey })
+  const models = useAIModels({ provider: form.provider, baseUrl: openai ? link : '', apiKey: key, enabled: openai ? LINK_RE.test(link) : Boolean(key) || savedKey })
   const options = (models.data?.models ?? []).map((m) => ({ value: m.id, label: m.name }))
   const listError = models.data?.error ?? (models.error ? models.error.message : '')
   const modelFooter = models.isFetching
