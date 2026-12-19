@@ -63,7 +63,7 @@ export function HomePage() {
 
   const status = STATUS[data.agent.status]
   return (
-    <motion.div variants={stagger(0.05)} initial="initial" animate="animate" className="space-y-6">
+    <motion.div variants={stagger(0.05)} initial="initial" animate="animate" className="space-y-6 max-sm:space-y-4">
       <motion.header variants={fadeUp} className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <p className="text-sm text-fg-muted">{greeting()}</p>
@@ -77,7 +77,7 @@ export function HomePage() {
         </div>
       </motion.header>
 
-      <motion.section variants={stagger(0.04)} className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <motion.section variants={stagger(0.04)} className="grid grid-cols-2 gap-4 max-sm:gap-2.5 lg:grid-cols-4">
         <StatTile to="/pipeline" label="Need your input" value={data.counts.needsYou} attention={data.counts.needsYou > 0} icon={<HandWaving />} />
         <StatTile to="/jobs" label="Jobs that fit" value={data.counts.discovered} icon={<Briefcase />} />
         <StatTile to="/pipeline" label="Applications sent" value={data.counts.sent} icon={<PaperPlaneTilt />} />
@@ -92,27 +92,28 @@ export function HomePage() {
 
       {data.nextSteps.some((s) => !s.done) && (
         <Panel title="Getting set up" aside={`${data.nextSteps.filter((s) => s.done).length}/${data.nextSteps.length}`}>
-          <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <ol className="grid gap-3 max-sm:gap-2 sm:grid-cols-2 xl:grid-cols-4">
             {data.nextSteps.map((s, i) => {
               const to = STEP_LINK[s.id]
               const inner = (
                 <>
-                  <span className={cn('grid size-7 place-items-center rounded-full text-xs font-semibold', s.done ? 'bg-success-soft text-success-fg' : 'bg-surface-3 text-fg-muted')}>
+                  <span className={cn('grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold', s.done ? 'bg-success-soft text-success-fg' : 'bg-surface-3 text-fg-muted')}>
                     {s.done ? <CheckCircle className="size-4" /> : i + 1}
                   </span>
-                  <p className={cn('text-sm font-medium', s.done ? 'text-fg-subtle line-through' : 'text-fg')}>{s.title}</p>
-                  {!s.done && <p className="text-xs leading-relaxed text-fg-muted">{s.body}</p>}
+                  <p className={cn('min-w-0 flex-1 text-sm font-medium sm:flex-none', s.done ? 'text-fg-subtle line-through' : 'text-fg')}>{s.title}</p>
+                  {!s.done && <p className="text-xs leading-relaxed text-fg-muted max-sm:hidden">{s.body}</p>}
                   {!s.done && to && (
-                    <span className="mt-auto flex items-center gap-1 pt-1 text-xs font-medium text-primary-ink">
-                      Do it now <ArrowRight className="size-3.5" />
+                    <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary-ink sm:mt-auto sm:pt-1">
+                      <span className="max-sm:sr-only">Do it now</span> <ArrowRight className="size-3.5" />
                     </span>
                   )}
                 </>
               )
               return (
-                <li key={s.id} className="flex">
+                // Phones list only what is left to do, one line each.
+                <li key={s.id} className={cn('flex', s.done && 'max-sm:hidden')}>
                   {!s.done && to ? (
-                    <Link to={to} className="flex w-full flex-col gap-2 rounded-lg bg-surface-2 p-4 transition-colors hover:bg-surface-3">
+                    <Link to={to} className="flex w-full flex-col gap-2 rounded-lg bg-surface-2 p-4 transition-colors hover:bg-surface-3 max-sm:flex-row max-sm:items-center max-sm:gap-3 max-sm:p-3">
                       {inner}
                     </Link>
                   ) : (
@@ -132,7 +133,7 @@ export function HomePage() {
 
 function Panel({ title, aside, action, children }: { title: string; aside?: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
-    <motion.section variants={fadeUp} className="space-y-4 rounded-xl bg-surface-1 p-5 sm:p-6">
+    <motion.section variants={fadeUp} className="space-y-4 rounded-xl bg-surface-1 p-5 max-sm:space-y-3 max-sm:p-4 sm:p-6">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-semibold text-fg">
           {title}
@@ -367,7 +368,7 @@ function StatusStrip({ sources, nextRunAt }: { sources: number; nextRunAt: strin
   }
 
   return (
-    <motion.section variants={fadeUp} className="flex flex-wrap items-center gap-x-8 gap-y-5 rounded-xl bg-surface-1 p-5 sm:p-6">
+    <motion.section variants={fadeUp} className="flex flex-wrap items-center gap-x-8 gap-y-5 rounded-xl bg-surface-1 p-5 max-sm:p-4 sm:p-6">
       <div className="flex min-w-64 flex-1 items-center gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-soft text-xl text-primary-ink">
           <Broadcast />

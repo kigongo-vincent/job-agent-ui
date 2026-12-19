@@ -46,7 +46,7 @@ export function AuthLayout({ icon, title, subtitle, children, aside }: Props) {
         <Link to="/sign-in" className="self-start rounded-md" aria-label="Njia home">
           <Logo />
         </Link>
-        <motion.div variants={stagger(0.05)} initial="initial" animate="animate" className="mx-auto my-auto w-full max-w-sm space-y-7 py-12">
+        <motion.div variants={stagger(0.05)} initial="initial" animate="animate" className="mx-auto my-auto w-full max-w-sm space-y-7 py-12 max-sm:space-y-5 max-sm:py-5">
           <motion.div variants={fadeUp} className="space-y-3">
             {icon && <span className="grid size-11 place-items-center rounded-xl bg-primary-soft text-primary-ink [&>svg]:size-5.5">{icon}</span>}
             <div className="space-y-1.5">

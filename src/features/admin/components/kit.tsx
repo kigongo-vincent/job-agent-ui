@@ -21,7 +21,7 @@ export function PageHeader({ title, sub, actions }: { title: string; sub?: strin
 
 export function Panel({ title, sub, aside, children, className }: { title?: string; sub?: string; aside?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn('space-y-4 rounded-xl bg-surface-1 p-5', className)}>
+    <section className={cn('space-y-4 rounded-xl bg-surface-1 p-5 max-sm:p-4', className)}>
       {(title || aside) && (
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-0.5">
@@ -38,12 +38,12 @@ export function Panel({ title, sub, aside, children, className }: { title?: stri
 
 export function StatTile({ label, value, hint, icon }: { label: string; value: ReactNode; hint?: ReactNode; icon: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 rounded-xl bg-surface-1 p-4 max-sm:gap-2">
-      <div className="flex items-center justify-between text-sm text-fg-muted">
+    <div className="flex flex-col gap-3 rounded-xl bg-surface-1 p-4 max-sm:gap-1 max-sm:p-3">
+      <div className="flex items-center justify-between gap-2 text-sm text-fg-muted max-sm:text-xs">
         {label}
-        <span className="grid size-8 place-items-center rounded-md bg-surface-2 text-fg-subtle [&>svg]:size-4">{icon}</span>
+        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-2 text-fg-subtle max-sm:hidden [&>svg]:size-4">{icon}</span>
       </div>
-      <p className="text-2xl font-semibold tabular-nums tracking-tight text-fg">{value}</p>
+      <p className="text-2xl font-semibold tabular-nums tracking-tight text-fg max-sm:text-xl">{value}</p>
       {hint && <p className="text-xs text-fg-subtle">{hint}</p>}
     </div>
   )

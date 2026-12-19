@@ -98,7 +98,7 @@ export function InsightsPage() {
 
 function Card({ title, sub, icon, className, children }: { title: string; sub: string; icon?: ReactNode; className?: string; children: ReactNode }) {
   return (
-    <motion.section variants={fadeUp} className={cn('min-w-0 space-y-5 rounded-xl bg-surface-1 p-5 sm:p-6', className)}>
+    <motion.section variants={fadeUp} className={cn('min-w-0 space-y-5 rounded-xl bg-surface-1 p-5 max-sm:space-y-4 max-sm:p-4 sm:p-6', className)}>
       <div className="flex items-start gap-3">
         {icon && <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary-ink [&_svg]:size-4.5">{icon}</span>}
         <div className="space-y-0.5">
@@ -159,7 +159,7 @@ const KPIS: KpiDef[] = [
 
 function Kpis({ kpis, period }: { kpis: Insights['kpis']; period: Period }) {
   return (
-    <motion.div variants={fadeUp} className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:col-span-2">
+    <motion.div variants={fadeUp} className="grid grid-cols-2 gap-4 max-sm:gap-2.5 sm:grid-cols-3 lg:col-span-2">
       {KPIS.map((k) => (
         <Stat key={k.key} def={k} kpi={kpis[k.key]} period={period} />
       ))}
@@ -173,12 +173,12 @@ function Stat({ def, kpi, period }: { def: KpiDef; kpi: Kpi; period: Period }) {
   const good = def.lowerIsBetter ? change < 0 : change > 0
   const Arrow = change > 0 ? ArrowUpRight : ArrowDownRight
   return (
-    <div className="space-y-3 rounded-xl bg-surface-1 p-4 sm:p-5">
-      <div className="flex items-center gap-2 text-sm text-fg-muted [&_svg]:size-4 [&_svg]:text-fg-subtle">
+    <div className="space-y-3 rounded-xl bg-surface-1 p-4 max-sm:space-y-1 max-sm:p-3 sm:p-5">
+      <div className="flex items-center gap-2 text-sm text-fg-muted max-sm:text-xs [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-fg-subtle">
         {def.icon}
-        {def.label}
+        <span className="truncate">{def.label}</span>
       </div>
-      <p className="text-2xl font-semibold tabular-nums tracking-tight text-fg">{def.format(kpi.value)}</p>
+      <p className="text-2xl font-semibold tabular-nums tracking-tight text-fg max-sm:text-xl">{def.format(kpi.value)}</p>
       <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-fg-subtle">
         {flat ? (
           <span className="whitespace-nowrap">No change</span>
@@ -189,7 +189,7 @@ function Stat({ def, kpi, period }: { def: KpiDef; kpi: Kpi; period: Period }) {
             {percent(Math.abs(change))}
           </span>
         )}
-        <span className="whitespace-nowrap">vs {PERIOD_WORDS[period]}</span>
+        <span className="whitespace-nowrap max-sm:hidden">vs {PERIOD_WORDS[period]}</span>
       </p>
     </div>
   )

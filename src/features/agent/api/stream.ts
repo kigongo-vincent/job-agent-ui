@@ -21,20 +21,36 @@ const REFRESH: Record<AgentActivity['kind'], string[][]> = {
 export function useAgentStream() {
   const qc = useQueryClient()
   useEffect(() => {
-    const source = new EventSource(`${env.apiBase}/agent/stream`, { withCredentials: true })
-    source.addEventListener('snapshot', (e) => {
+    let source: EventSource
+    const onSnapshot = (e: Event) => {
       const list = JSON.parse((e as MessageEvent<string>).data) as AgentActivity[]
       qc.setQueryData(agentKeys.activities(), (old: AgentActivity[] = []) => {
         const byId = new Map(old.map((a) => [a.id, a]))
         for (const a of list) byId.set(a.id, a)
         return [...byId.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 30)
       })
-    })
-    source.addEventListener('activity', (e) => {
+    }
+    const onActivity = (e: Event) => {
       const activity = JSON.parse((e as MessageEvent<string>).data) as AgentActivity
       upsertActivity(qc, activity)
       if (activity.status !== 'running') for (const key of REFRESH[activity.kind]) void qc.invalidateQueries({ queryKey: key })
-    })
-    return () => source.close()
+    }
+    const connect = () => {
+      source = new EventSource(`${env.apiBase}/agent/stream`, { withCredentials: true })
+      source.addEventListener('snapshot', onSnapshot)
+      source.addEventListener('activity', onActivity)
+    }
+    // A page the browser keeps for the back button would hold its connection open, and
+    // browsers allow only six per site: after a few reloads the next page never loads.
+    const leave = () => source.close()
+    const back = (e: PageTransitionEvent) => e.persisted && connect()
+    connect()
+    window.addEventListener('pagehide', leave)
+    window.addEventListener('pageshow', back)
+    return () => {
+      window.removeEventListener('pagehide', leave)
+      window.removeEventListener('pageshow', back)
+      source.close()
+    }
   }, [qc])
 }

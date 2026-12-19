@@ -8,8 +8,8 @@ export function Avatar({ name, src, className }: { name: string; src?: string | 
     .map((p) => p[0]?.toUpperCase())
     .join('')
   return src ? (
-    <img src={src} alt={name} className={cn('size-8 rounded-full object-cover', className)} referrerPolicy="no-referrer" />
+    <img src={src} alt={name} className={cn('size-8 shrink-0 rounded-full object-cover', className)} referrerPolicy="no-referrer" />
   ) : (
-    <span className={cn('grid size-8 place-items-center rounded-full bg-surface-3 text-xs font-semibold text-fg-muted', className)}>{initials}</span>
+    <span className={cn('grid size-8 shrink-0 place-items-center rounded-full bg-surface-3 text-xs font-semibold text-fg-muted', className)}>{initials}</span>
   )
 }

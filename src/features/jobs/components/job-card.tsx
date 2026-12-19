@@ -27,14 +27,14 @@ export function JobCard({ job, onOpen }: { job: Job; onOpen: (id: string) => voi
 
   return (
     <motion.article layout variants={fadeUp} className="group relative rounded-xl bg-surface-1">
-      <div className="flex items-start gap-3 p-4 sm:gap-4 sm:p-6">
+      <div className="flex items-start gap-3 p-4 max-sm:pb-3 sm:gap-4 sm:p-6">
         <CompanyLogo name={job.company} src={job.companyLogo} />
 
-        <div className="min-w-0 flex-1 space-y-3">
+        <div className="min-w-0 flex-1 space-y-3 max-sm:space-y-2">
           <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 max-sm:gap-1.5">
               {/* The title button stretches over the card, so the whole card opens the job. */}
-              <h3 className="text-base font-semibold leading-snug text-fg">
+              <h3 className="max-sm:w-full text-base font-semibold leading-snug text-fg">
                 <button
                   type="button"
                   onClick={() => onOpen(job.id)}
@@ -43,32 +43,35 @@ export function JobCard({ job, onOpen }: { job: Job; onOpen: (id: string) => voi
                   {job.title}
                 </button>
               </h3>
-              <Badge tone={fitOf(job.score).tone} className="sm:hidden">
-                {fitOf(job.score).label}
-              </Badge>
-              {job.state === 'new' && !flagged && !job.blocker && <Badge tone="primary">New</Badge>}
-              {job.state === 'applied' && (
-                <Badge tone="success">
-                  <CheckCircle className="size-3.5" /> Applied
+              {/* Phones: the labels get their own row, running under the icons. */}
+              <div className="flex flex-wrap items-center gap-1.5 max-sm:-mr-20 max-sm:w-[calc(100%+5rem)] sm:contents">
+                <Badge tone={fitOf(job.score).tone} className="sm:hidden">
+                  {fitOf(job.score).label}
                 </Badge>
-              )}
-              {flagged && (
-                <Badge tone="danger">
-                  <Warning className="size-3.5" /> Possible scam
-                </Badge>
-              )}
+                {job.state === 'new' && !flagged && !job.blocker && <Badge tone="primary">New</Badge>}
+                {job.state === 'applied' && (
+                  <Badge tone="success">
+                    <CheckCircle className="size-3.5" /> Applied
+                  </Badge>
+                )}
+                {flagged && (
+                  <Badge tone="danger">
+                    <Warning className="size-3.5" /> Possible scam
+                  </Badge>
+                )}
+              </div>
             </div>
-            <p className="text-sm text-fg-muted">{job.company}</p>
+            <p className="truncate text-sm text-fg-muted">{job.company}</p>
           </div>
 
-          <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-fg-muted max-sm:-mr-20">
+          <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-fg-muted max-sm:-mr-20 max-sm:gap-x-3 max-sm:gap-y-1">
             <Meta icon={<MapPin />} className="min-w-0">
               <span className="truncate">
                 {job.location} · {MODE[job.workMode]}
               </span>
             </Meta>
             {job.salary && <Meta icon={<Money />}>{job.salary}</Meta>}
-            <Meta icon={<Clock />}>{relativeTime(job.postedAt)}</Meta>
+            <Meta icon={<Clock />} className={cn(job.deadline && 'max-sm:hidden')}>{relativeTime(job.postedAt)}</Meta>
             {job.deadline && (
               <Meta icon={<CalendarBlank />} className={cn(closesSoon(job.deadline) && 'text-warning-fg')}>
                 Closes {shortDate(job.deadline)}
@@ -101,8 +104,8 @@ export function JobCard({ job, onOpen }: { job: Job; onOpen: (id: string) => voi
       </div>
 
       {/* Action bar sits above the stretched link so its buttons stay clickable. */}
-      <div className="h-px bg-surface-2" />
-      <div className="relative z-10 flex flex-wrap items-center gap-2 px-4 py-2.5 sm:px-6 sm:py-3">
+      <div className={cn('h-px bg-surface-2', job.state === 'applied' && 'max-sm:hidden')} />
+      <div className={cn('relative z-10 flex flex-wrap items-center gap-2 px-4 py-2.5 max-sm:py-1.5 sm:px-6 sm:py-3', job.state === 'applied' && 'max-sm:hidden')}>
         {job.state !== 'applied' && !flagged && (
           <Button size="sm" variant={job.blocker ? 'secondary' : 'primary'} leading={<PaperPlaneTilt />} disabled={busy} onClick={a.apply}>
             Apply

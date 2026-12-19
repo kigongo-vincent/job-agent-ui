@@ -12,7 +12,8 @@
   --inset-shadow-*: initial;
   --drop-shadow-*: initial;
 
-  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  /* The device's own font: San Francisco on Apple, Roboto on Android, Segoe UI on Windows. Nothing to download. */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
   /* Restrained radii: max 14px. rounded-full is reserved for switches, avatars, dots and bars. */
   --radius-xs: 0.25rem;
@@ -336,6 +337,11 @@
   select {
     font-size: 1rem;
   }
+  /* Text boxes grow with what's typed, so the page scrolls rather than a box inside it. */
+  textarea {
+    field-sizing: content;
+    max-height: 60dvh;
+  }
 }
 
 @layer components {
@@ -355,9 +361,12 @@
     }
     .records > tbody {
       display: grid;
+      /* Not auto: a long name would widen every row and make the list drag sideways. */
+      grid-template-columns: minmax(0, 1fr);
       gap: 0.25rem;
     }
     .records > tbody > tr {
+      min-width: 0;
       position: relative;
       display: flex;
       flex-wrap: wrap;
@@ -374,7 +383,10 @@
       align-items: center;
       gap: 0.375rem;
       width: auto;
+      max-width: 100%;
+      min-width: 0;
       padding: 0;
+      overflow-wrap: anywhere;
       font-size: 0.8125rem;
     }
     .records > tbody > tr > td:first-child {

@@ -9,6 +9,7 @@
  *  - each mark is labelled with its value, so screen readers get every number
  */
 import { useId, useState, type ReactNode } from 'react'
+import { usePhone } from '@/shared/hooks/use-phone'
 import { cn } from '@/shared/lib/cn'
 
 export type TooltipRow = { label: string; value: string; strong?: boolean }
@@ -89,13 +90,15 @@ const niceMax = (n: number) => {
   return Math.ceil(n / step) * step
 }
 
-export function ColumnChart({ caption, data, valueHeading, height = 180, footer }: { caption: string; data: ColumnDatum[]; valueHeading: string; height?: number; footer?: ReactNode }) {
+export function ColumnChart({ caption, data, valueHeading, height: full = 180, footer }: { caption: string; data: ColumnDatum[]; valueHeading: string; height?: number; footer?: ReactNode }) {
   const [active, setActive] = useState<number | null>(null)
   const id = useId()
+  const phone = usePhone()
+  const height = phone ? Math.min(full, 120) : full
   const top = niceMax(Math.max(0, ...data.map((d) => d.value)))
   const ticks = [top, top / 2, 0]
-  // Label every other column on long series so the axis never collides.
-  const every = data.length > 8 ? 2 : 1
+  // Label only some columns on long series so the axis never collides.
+  const every = phone ? Math.ceil(data.length / 7) : data.length > 8 ? 2 : 1
 
   return (
     <figure aria-labelledby={id} className="space-y-2">
@@ -153,7 +156,7 @@ export function ColumnChart({ caption, data, valueHeading, height = 180, footer 
         <span />
         <div aria-hidden className="mt-1.5 flex gap-0.5">
           {data.map((d, i) => (
-            <span key={d.key} className="flex-1 truncate text-center text-xs text-fg-subtle">
+            <span key={d.key} className="flex min-w-0 flex-1 justify-center whitespace-nowrap text-xs text-fg-subtle">
               {i % every === 0 ? d.label : ''}
             </span>
           ))}

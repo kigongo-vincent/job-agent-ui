@@ -22,7 +22,7 @@ export function ApplicationsPage() {
       <PageHeader title="Applications" sub={data ? `${data.total.toLocaleString()} applications` : 'Every application across all accounts.'} />
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <SearchBox value={q} onChange={(v) => (setQ(v), setPage(1))} placeholder="Search job, company or person" />
-        <div className="overflow-x-auto">
+        <div className="min-w-0">
           <Segmented label="Stage" value={stage} onChange={(v) => (setStage(v), setPage(1))} options={STAGES} />
         </div>
       </div>

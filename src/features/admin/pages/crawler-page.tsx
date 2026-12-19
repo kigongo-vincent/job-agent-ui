@@ -143,7 +143,7 @@ function SourceRow({ source: s, paused, onRun, starting, onOpen }: { source: Cra
   const running = !!last && live(last.status)
 
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-md bg-surface-2 px-4 py-3.5">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-md bg-surface-2 px-4 py-3.5 max-sm:gap-x-3 max-sm:gap-y-2 max-sm:p-3">
       <button type="button" className="min-w-0 flex-1 text-left max-sm:basis-full" onClick={() => last && onOpen(last.id)} disabled={!last}>
         <span className="flex items-center gap-2">
           <span className="text-sm font-semibold text-fg">{s.name}</span>
