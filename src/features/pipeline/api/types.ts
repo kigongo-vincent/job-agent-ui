@@ -112,6 +112,8 @@ export type FormPageInfo = {
   url: string;
   /** Their site lets Njia show it. */
   framed: boolean;
+  /** Only a job board's page about the job: no link to a form was found on it. */
+  advert: boolean;
   /** The extension may fill it in. */
   fillable: boolean;
   details: { label: string; answer: string }[];

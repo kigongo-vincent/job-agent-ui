@@ -105,7 +105,13 @@ function Site({ app }: { app: Application }) {
               )}
             >
               {isPending ? (
-                <Skeleton className="size-full rounded-none" />
+                <p
+                  role="status"
+                  className="flex size-full items-center justify-center gap-2 p-6 text-sm text-fg-muted"
+                >
+                  <CircleNotch className="size-4 animate-spin" /> Finding their
+                  form…
+                </p>
               ) : data.framed ? (
                 <iframe
                   title={`${app.company}’s application form`}
@@ -149,16 +155,21 @@ function NotFramed({ page, on }: { page: FormPageInfo; on: boolean }) {
     <div className="grid size-full place-items-center p-6">
       <div className="max-w-sm space-y-4 text-center">
         <p className="font-semibold text-fg">
-          {hostOf(page.url)} only opens in its own tab
+          {page.advert
+            ? "Their advert says how to apply"
+            : `${hostOf(page.url)} only opens in its own tab`}
         </p>
         <p className="text-sm text-fg-muted">
-          {on
+          {page.advert
+            ? "Open it, follow what it says, and copy your answers from here."
+            : on
             ? "Open it from here and Njia fills in the form there."
             : "Open it, then copy your answers from here."}
         </p>
         <Button variant="secondary" asChild>
           <a href={page.url} target="_blank" rel="noreferrer">
-            Open their form <ArrowSquareOut className="size-4" />
+            {page.advert ? "Open the advert" : "Open their form"}{" "}
+            <ArrowSquareOut className="size-4" />
           </a>
         </Button>
       </div>
@@ -241,11 +252,11 @@ function Answers({ page }: { page: FormPageInfo }) {
         <h3 className="text-sm font-semibold text-fg">Tap to copy</h3>
         <ul className="space-y-1.5">
           {page.details.map((d) => (
-            <li key={`${d.label} ${d.answer}`}>
+            <li key={`${d.label} ${d.answer}`} className="flex gap-1.5">
               <button
                 type="button"
                 onClick={() => void copy(d.label, d.answer)}
-                className="flex w-full items-center gap-3 rounded-lg bg-surface-2 px-3 py-2.5 text-left transition-colors hover:bg-surface-3"
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-lg bg-surface-2 px-3 py-2.5 text-left transition-colors hover:bg-surface-3"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-xs text-fg-muted">
@@ -267,6 +278,17 @@ function Answers({ page }: { page: FormPageInfo }) {
                   />
                 )}
               </button>
+              {/^https?:\/\//.test(d.answer) && (
+                <a
+                  href={d.answer}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`Open ${d.label}`}
+                  className="grid w-11 shrink-0 place-items-center rounded-lg bg-surface-2 text-fg-muted transition-colors hover:bg-surface-3 hover:text-fg"
+                >
+                  <ArrowSquareOut className="size-4.5" />
+                </a>
+              )}
             </li>
           ))}
         </ul>

@@ -241,7 +241,7 @@ export const useFormPage = (id: string | null) =>
     queryFn: ({ signal }) =>
       http.get<FormPageInfo>(`/applications/${id}/form-page`, {
         signal,
-        timeoutMs: 40_000,
+        timeoutMs: 60_000,
       }),
     enabled: !!id,
     gcTime: 0,
