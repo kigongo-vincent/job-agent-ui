@@ -27,7 +27,7 @@ import { useJobDetail } from '../api/queries'
 import { useJobActions } from '../model/use-job-actions'
 import { JobMenu } from './job-menu'
 import type { JobDetail } from '../api/types'
-import { CHANNEL, MODE } from '../model/labels'
+import { applyWay, MODE } from '../model/labels'
 import { CheckList, DetailSection, Fact, FitMeter, SkillList } from './job-parts'
 
 type Tab = 'job' | 'company'
@@ -119,8 +119,8 @@ function JobTab({ job }: { job: JobDetail }) {
           <Fact icon={<CalendarBlank />} label="Closes">
             {job.deadline ? shortDate(job.deadline) : 'No deadline'}
           </Fact>
-          <Fact icon={CHANNEL[job.channel].icon} label="How to apply">
-            {CHANNEL[job.channel].label}
+          <Fact icon={applyWay(job).icon} label="How to apply">
+            {applyWay(job).label}
           </Fact>
         </dl>
         <p className="flex items-center gap-1.5 text-xs text-fg-subtle">
@@ -135,6 +135,12 @@ function JobTab({ job }: { job: JobDetail }) {
           <SkillList title="Skills you're missing" skills={job.missing} tone="neutral" />
         </div>
       </DetailSection>
+
+      {job.applyText && (
+        <DetailSection title="How they want it" icon={<PaperPlaneTilt />}>
+          <p className="rounded-lg bg-surface-2 p-4 text-sm leading-relaxed break-words whitespace-pre-line text-fg">{job.applyText}</p>
+        </DetailSection>
+      )}
 
       {job.sections.length > 0 ? (
         <DetailSection title="The full posting" icon={<Briefcase />}>

@@ -31,8 +31,14 @@ export function shareTo(target: 'email' | 'whatsapp' | 'linkedin' | 'x', job: Jo
 }
 
 /** What applying does next, honestly: only email applications can go out from here. */
-export const appliedNote = (job: Pick<Job, 'title' | 'company' | 'channel'>) =>
-  job.channel === 'email' ? `${job.title} at ${job.company} is now in your applications.` : `${job.company} takes applications on its own site. Your CV and letter are ready in Applications.`
+export const appliedNote = (job: Pick<Job, 'title' | 'company' | 'channel' | 'applyBy'>) =>
+  job.channel === 'email'
+    ? `${job.title} at ${job.company} is now in your applications.`
+    : job.applyBy === 'hand'
+      ? `${job.company} wants applications on paper. Your CV and letter are ready in Applications.`
+      : job.applyBy === 'email'
+        ? `${job.company} wants an email, but its address is only on the job page. Your CV and letter are ready in Applications.`
+        : `${job.company} takes applications on its own site. Your CV and letter are ready in Applications.`
 
 /** Every job action, each with its toast (and Undo where it makes sense). */
 export function useJobActions(job: Job) {

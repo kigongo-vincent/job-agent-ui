@@ -251,7 +251,7 @@ function Sent({ app }: { app: ApplicationDetail }) {
     <Section title="How you applied">
       <div className="flex flex-wrap items-center gap-3 rounded-lg bg-surface-2 px-4 py-3">
         <p className="min-w-0 flex-1 text-sm text-fg-muted">
-          {app.stage === 'draft' ? 'This job takes applications on its own site. Njia prepares your answers and files; you submit there.' : 'Submitted on the company’s site. Njia can’t see that form, so replies arrive by email.'}
+          {app.stage === 'draft' ? 'You send this one yourself, the way the advert asks. Njia has your answers and files ready.' : 'You sent this one yourself. Njia can’t see it, so replies arrive by email.'}
         </p>
         {app.job?.applyUrl && (
           <Button size="sm" variant="secondary" trailing={<ArrowSquareOut />} asChild>

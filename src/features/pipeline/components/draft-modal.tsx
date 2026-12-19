@@ -144,6 +144,13 @@ function Body({ app, draft, onDone }: { app: Application; draft: Draft; onDone: 
         </div>
       </div>
 
+      {draft.instructions && (
+        <div className="space-y-1 rounded-lg bg-surface-2 p-4 text-sm">
+          <p className="font-medium text-fg">What they ask for</p>
+          <p className="leading-relaxed break-words whitespace-pre-line text-fg-muted">{draft.instructions}</p>
+        </div>
+      )}
+
       {/* What's left: every missing item by name, each one jumps to its field. */}
       <div className="space-y-3 rounded-lg bg-surface-2 p-4">
         <div className="flex items-baseline justify-between text-sm">
@@ -171,7 +178,7 @@ function Body({ app, draft, onDone }: { app: Application; draft: Draft; onDone: 
                 >
                   {m.kind === 'question' ? <Question className="size-4.5 shrink-0 text-warning-fg" /> : <FileText className="size-4.5 shrink-0 text-warning-fg" />}
                   <span className="min-w-0 flex-1">
-                    <span className="block text-xs text-fg-muted">{m.kind === 'question' ? 'Question the form asks' : 'Document the job asks for'}</span>
+                    <span className="block text-xs text-fg-muted">{m.kind === 'question' ? (byEmail ? 'Before it goes' : 'Question the form asks') : 'Document the job asks for'}</span>
                     <span className="block truncate font-medium text-fg">{m.label}</span>
                   </span>
                   <span className="flex items-center gap-1 text-xs font-medium text-warning-fg">
@@ -185,7 +192,7 @@ function Body({ app, draft, onDone }: { app: Application; draft: Draft; onDone: 
       </div>
 
       {draft.questions.length > 0 && (
-        <Group title="Questions" sub="The agent couldn’t answer these from your profile.">
+        <Group title="Questions" sub={byEmail ? 'Only you can settle these.' : 'The agent couldn’t answer these from your profile.'}>
           {draft.questions.map((q) => {
             const needed = q.required && !answers[q.id]?.trim()
             return (
@@ -199,7 +206,7 @@ function Body({ app, draft, onDone }: { app: Application; draft: Draft; onDone: 
                     <WarningCircle className="size-3.5" /> Needed to send
                   </p>
                 )}
-                <Field label={<Done ok={!!answers[q.id]?.trim()}>{q.label}</Done>} hint={q.hint} optional={!q.required}>
+                <Field label={<Done ok={!!answers[q.id]?.trim()}>{q.label}</Done>} hint={q.hint && <span className="break-words whitespace-pre-line">{q.hint}</span>} optional={!q.required}>
                   {q.kind === 'choice' ? (
                     <div role="radiogroup" aria-label={q.label} className="flex flex-wrap gap-2">
                       {q.options?.map((o) => (
@@ -351,7 +358,7 @@ function Body({ app, draft, onDone }: { app: Application; draft: Draft; onDone: 
 
       {/* Actions: in the body so they scroll with the form on phones. */}
       <div className="sticky -bottom-8 -mx-5 flex flex-wrap items-center gap-3 bg-surface-1 px-5 py-4 max-sm:bottom-[calc(-1*max(1.25rem,env(safe-area-inset-bottom)))] max-sm:gap-2 max-sm:[&>*]:flex-1 sm:-mx-6 sm:px-6">
-        <p className="flex-1 text-xs text-fg-muted max-sm:hidden">{CHANNEL[draft.channel]}</p>
+        <p className="flex-1 text-xs text-fg-muted max-sm:hidden">{byEmail ? CHANNEL.email : draft.by === 'hand' ? 'You deliver it on paper' : draft.by === 'email' ? 'You email it yourself' : CHANNEL[draft.channel]}</p>
         <Button variant="secondary" className={cn(left === 0 && !byEmail && 'max-sm:hidden')} onClick={onSave} loading={save.isPending}>
           Save for later
         </Button>
@@ -363,7 +370,7 @@ function Body({ app, draft, onDone }: { app: Application; draft: Draft; onDone: 
             {draft.applyUrl && (
               <Button asChild>
                 <a href={draft.applyUrl} target="_blank" rel="noreferrer">
-                  Apply on their site <ArrowSquareOut weight="bold" className="size-4" />
+                  {draft.by === 'hand' ? 'See the advert' : draft.by === 'email' ? 'Get the address' : 'Apply on their site'} <ArrowSquareOut weight="bold" className="size-4" />
                 </a>
               </Button>
             )}

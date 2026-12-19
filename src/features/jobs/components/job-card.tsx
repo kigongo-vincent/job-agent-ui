@@ -7,7 +7,7 @@ import { fadeUp } from '@/shared/lib/motion'
 import { relativeTime, shortDate } from '@/shared/lib/format'
 import type { Job } from '../api/types'
 import { fitOf } from '../model/fit'
-import { CHANNEL, MODE } from '../model/labels'
+import { applyWay, MODE } from '../model/labels'
 import { useJobActions } from '../model/use-job-actions'
 import { FitMeter } from './job-parts'
 import { JobMenu } from './job-menu'
@@ -119,8 +119,8 @@ export function JobCard({ job, onOpen }: { job: Job; onOpen: (id: string) => voi
 
         <div className="ml-auto flex items-center gap-3">
           <span className="hidden items-center gap-1.5 text-xs text-fg-muted sm:flex">
-            <span className="text-sm">{CHANNEL[job.channel].icon}</span>
-            {CHANNEL[job.channel].label}
+            <span className="text-sm">{applyWay(job).icon}</span>
+            {applyWay(job).label}
           </span>
           <span className="hidden h-5 w-px bg-surface-3 sm:block" />
           <div className="flex" role="group" aria-label="Rate this match">

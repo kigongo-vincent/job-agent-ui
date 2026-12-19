@@ -31,6 +31,8 @@ export type Job = {
   checks: JobCheck[]
   /** Why the user can't get this job or said they don't want it; null when nothing rules it out. */
   blocker: string | null
+  /** How the employer wants applications; empty when the advert doesn't say. */
+  applyBy: 'email' | 'site' | 'hand' | ''
   /** Scam or quality warnings. A flagged job is never auto-applied to. */
   flags: string[]
   state: JobState
@@ -95,6 +97,8 @@ export type JobDetail = Job & {
   sections: AdvertSection[]
   /** The advert on the site it was found on. */
   url: string | null
+  /** What the advert itself says about applying; empty when it says nothing. */
+  applyText: string
   responsibilities: string[]
   requirements: string[]
   benefits: string[]

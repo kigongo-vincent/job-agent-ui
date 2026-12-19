@@ -59,6 +59,10 @@ export type Draft = {
   message: string | null
   /** The employer's page, for jobs that can't be emailed. */
   applyUrl?: string | null
+  /** How the employer wants it. 'email' on a job we can't email means their page has the address. */
+  by?: 'email' | 'site' | 'hand'
+  /** What the advert says about applying. */
+  instructions?: string
   questions: DraftQuestion[]
   documents: DraftDocument[]
   /** The letter Njia wrote for this job; its PDF is attached to the cover letter slot. */
