@@ -57,7 +57,7 @@ export function AIPage() {
             />
           </div>
 
-          <AIProviderPanel key={JSON.stringify(data.settings.provider)} provider={data.settings.provider} />
+          <AIProviderPanel provider={data.settings.provider} />
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Limits key={`${data.settings.defaultCapCents}-${data.settings.budgetCents}`} state={data} saving={update.isPending} onSave={(c) => save(c, 'Limits saved')} />

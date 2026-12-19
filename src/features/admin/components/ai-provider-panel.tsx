@@ -7,12 +7,12 @@ import { useAIModels, useTestAI, useUpdateAI } from '../api/queries'
 import type { AIProvider, AIProviderName, AITestResult } from '../api/types'
 import { Panel } from './kit'
 
-/** Ready-made links; any OpenAI-compatible URL works. Prices are a starting point to check against the provider's page. */
+/** Ready-made links, each with its recommended model; any OpenAI-compatible URL works. Prices are a starting point to check against the provider's page. */
 const PRESETS: { label: string; provider: AIProviderName; baseUrl: string; model: string; priceInput: number; priceOutput: number; keyUrl?: string }[] = [
   { label: 'Anthropic', provider: 'anthropic', baseUrl: '', model: '', priceInput: 0, priceOutput: 0, keyUrl: 'https://console.anthropic.com/settings/keys' },
-  { label: 'Groq', provider: 'openai', baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', priceInput: 0.59, priceOutput: 0.79, keyUrl: 'https://console.groq.com/keys' },
-  { label: 'OpenRouter', provider: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: 'meta-llama/llama-3.3-70b-instruct', priceInput: 0.13, priceOutput: 0.4, keyUrl: 'https://openrouter.ai/keys' },
-  { label: 'Together', provider: 'openai', baseUrl: 'https://api.together.xyz/v1', model: 'meta-llama/Llama-3.3-70B-Instruct-Turbo', priceInput: 0.88, priceOutput: 0.88, keyUrl: 'https://api.together.ai/settings/api-keys' },
+  { label: 'Groq', provider: 'openai', baseUrl: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', priceInput: 0.33, priceOutput: 0.71, keyUrl: 'https://console.groq.com/keys' },
+  { label: 'OpenRouter', provider: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: 'openai/gpt-oss-120b', priceInput: 0.04, priceOutput: 0.17, keyUrl: 'https://openrouter.ai/keys' },
+  { label: 'Together', provider: 'openai', baseUrl: 'https://api.together.xyz/v1', model: 'openai/gpt-oss-120b', priceInput: 0.15, priceOutput: 0.6, keyUrl: 'https://api.together.ai/settings/api-keys' },
   { label: 'Ollama', provider: 'openai', baseUrl: 'http://localhost:11434/v1', model: 'llama3.1', priceInput: 0, priceOutput: 0 },
   { label: 'Custom link', provider: 'openai', baseUrl: '', model: '', priceInput: 0, priceOutput: 0 },
 ]
@@ -20,6 +20,9 @@ const PRESETS: { label: string; provider: AIProviderName; baseUrl: string; model
 const KEY_SOURCE = { app: 'Saved', env: 'From the server .env', '': 'Not set yet' } as const
 const DEFAULT_CLAUDE = 'claude-opus-5-5'
 const LINK_RE = /^https?:\/\/\S+$/
+
+/** Speech, embedding and moderation models, which can't read CVs or write letters. */
+const NOT_CHAT = /whisper|orpheus|tts|embed|guard|rerank|moderation/i
 
 /** Says what to do about the provider errors admins meet most; anything else is shown as it came. */
 const explain = (error = 'No answer') => {
@@ -41,6 +44,8 @@ export function AIProviderPanel({ provider }: { provider: AIProvider }) {
     apiKey: '',
   })
   const [preset, setPreset] = useState(() => (provider.name === 'anthropic' ? 'Anthropic' : (PRESETS.find((p) => p.baseUrl && p.baseUrl === provider.baseUrl)?.label ?? 'Custom link')))
+  // Whether the admin chose the model themselves; until then we pick a good one.
+  const [picked, setPicked] = useState(false)
   const [result, setResult] = useState<AITestResult | null>(null)
   const openai = form.provider === 'openai'
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }))
@@ -49,6 +54,7 @@ export function AIProviderPanel({ provider }: { provider: AIProvider }) {
     const p = PRESETS.find((x) => x.label === label)
     if (!p) return
     setPreset(label)
+    setPicked(false)
     setResult(null)
     set(p.provider === 'anthropic' ? { provider: 'anthropic', baseUrl: '', model: '', apiKey: '' } : { provider: 'openai', baseUrl: p.baseUrl, model: p.model, priceInput: String(p.priceInput), priceOutput: String(p.priceOutput), apiKey: '' })
   }
@@ -59,12 +65,19 @@ export function AIProviderPanel({ provider }: { provider: AIProvider }) {
   const savedKey = form.provider === provider.name && provider.keySource !== ''
   const custom = preset === 'Custom link'
   const keyless = preset === 'Ollama'
-  const keyUrl = PRESETS.find((p) => p.label === preset)?.keyUrl
+  const chosen = PRESETS.find((p) => p.label === preset)
+  const keyUrl = chosen?.keyUrl
   // The app holds one key for all OpenAI-compatible links, so a saved key only counts for the saved link.
   const hasKey = savedKey && (!openai || form.baseUrl.trim() === provider.baseUrl)
   const canList = keyUrl ? hasKey || Boolean(key) : LINK_RE.test(link)
   const models = useAIModels({ provider: form.provider, baseUrl: openai ? link : '', apiKey: key, enabled: canList })
-  const options = (models.data?.models ?? []).map((m) => ({ value: m.id, label: m.name }))
+  const recommended = openai && !custom ? chosen?.model : undefined
+  const options = (models.data?.models ?? []).filter((m) => !NOT_CHAT.test(m.id)).map((m) => ({ value: m.id, label: m.name, hint: m.id === recommended ? 'Recommended' : undefined }))
+  // Providers retire models. When the current one isn't offered, use the
+  // recommended one, or whatever Ollama has installed.
+  const offered = (id?: string) => options.some((o) => o.value === id)
+  const replacement = offered(recommended) ? recommended : keyless ? options[0]?.value : undefined
+  const model = (openai && !picked && options.length > 0 && !offered(form.model) && replacement) || form.model.trim()
   const listError = models.data?.error ?? (models.error ? models.error.message : '')
   const modelFooter = models.isFetching
     ? null
@@ -76,15 +89,15 @@ export function AIProviderPanel({ provider }: { provider: AIProvider }) {
           ? 'Add the link to see its models.'
           : 'Add the key to see the models.'
 
-  const prices = { priceInput: Number(form.priceInput), priceOutput: Number(form.priceOutput) }
-  const invalid = openai && (!LINK_RE.test(form.baseUrl.trim()) || !form.model.trim() || Number.isNaN(prices.priceInput) || Number.isNaN(prices.priceOutput))
+  const prices = chosen && model === recommended ? { priceInput: chosen.priceInput, priceOutput: chosen.priceOutput } : { priceInput: Number(form.priceInput), priceOutput: Number(form.priceOutput) }
+  const invalid = openai && (!LINK_RE.test(form.baseUrl.trim()) || !model || Number.isNaN(prices.priceInput) || Number.isNaN(prices.priceOutput))
 
-  const payload = () => ({ provider: form.provider, baseUrl: openai ? form.baseUrl.trim() : '', model: form.model.trim(), ...(openai ? prices : {}), ...(form.apiKey.trim() ? { apiKey: form.apiKey.trim() } : {}) })
+  const payload = () => ({ provider: form.provider, baseUrl: openai ? form.baseUrl.trim() : '', model, ...(openai ? prices : {}), ...(form.apiKey.trim() ? { apiKey: form.apiKey.trim() } : {}) })
   // One button: it saves any changes, then checks the setup answers.
   const dirty =
     form.provider !== provider.name ||
     (openai && form.baseUrl.trim() !== provider.baseUrl) ||
-    form.model.trim() !== provider.model ||
+    model !== provider.model ||
     form.apiKey.trim() !== '' ||
     (openai && (prices.priceInput !== provider.priceInput || prices.priceOutput !== provider.priceOutput))
 
@@ -95,7 +108,7 @@ export function AIProviderPanel({ provider }: { provider: AIProvider }) {
     try {
       if (dirty) {
         await update.mutateAsync(payload())
-        set({ apiKey: '' })
+        set({ apiKey: '', model, priceInput: String(prices.priceInput), priceOutput: String(prices.priceOutput) })
       }
       setResult(await test.mutateAsync())
     } catch (e) {
@@ -109,7 +122,7 @@ export function AIProviderPanel({ provider }: { provider: AIProvider }) {
     `${KEY_SOURCE[provider.keySource]}${provider.keyHint ? ` · ${provider.keyHint}` : ''}. Leave empty to keep it.`
   ) : keyUrl ? (
     <a href={keyUrl} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">
-      Get a {preset} key
+      Get your {preset} key
     </a>
   ) : (
     'Only if your link needs one.'
@@ -155,8 +168,11 @@ export function AIProviderPanel({ provider }: { provider: AIProvider }) {
         <Field label="Model" hint={modelFooter ?? 'Loading models…'}>
           <Combobox
             aria-label="Model"
-            value={form.model}
-            onChange={(model) => set({ model })}
+            value={model}
+            onChange={(id) => {
+              setPicked(true)
+              set({ model: id })
+            }}
             options={openai ? options : [{ value: '', label: `Default (${DEFAULT_CLAUDE})` }, ...options.filter((o) => o.value !== '')]}
             placeholder={openai ? 'Choose a model' : `Default (${DEFAULT_CLAUDE})`}
             loading={models.isFetching}
