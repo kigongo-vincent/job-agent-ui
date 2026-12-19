@@ -2,18 +2,17 @@ import { CheckCircle, Lightning, WarningCircle } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { Badge, Button, Combobox, Field, Input } from '@/shared/ui'
 import { cn } from '@/shared/lib/cn'
-import { toast } from '@/shared/lib/toast'
 import { useDebouncedValue } from '@/shared/hooks/use-debounced-value'
 import { useAIModels, useTestAI, useUpdateAI } from '../api/queries'
 import type { AIProvider, AIProviderName, AITestResult } from '../api/types'
 import { Panel } from './kit'
 
 /** Ready-made links; any OpenAI-compatible URL works. Prices are a starting point to check against the provider's page. */
-const PRESETS: { label: string; provider: AIProviderName; baseUrl: string; model: string; priceInput: number; priceOutput: number }[] = [
-  { label: 'Anthropic', provider: 'anthropic', baseUrl: '', model: '', priceInput: 0, priceOutput: 0 },
-  { label: 'Groq', provider: 'openai', baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', priceInput: 0.59, priceOutput: 0.79 },
-  { label: 'OpenRouter', provider: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: 'meta-llama/llama-3.3-70b-instruct', priceInput: 0.13, priceOutput: 0.4 },
-  { label: 'Together', provider: 'openai', baseUrl: 'https://api.together.xyz/v1', model: 'meta-llama/Llama-3.3-70B-Instruct-Turbo', priceInput: 0.88, priceOutput: 0.88 },
+const PRESETS: { label: string; provider: AIProviderName; baseUrl: string; model: string; priceInput: number; priceOutput: number; keyUrl?: string }[] = [
+  { label: 'Anthropic', provider: 'anthropic', baseUrl: '', model: '', priceInput: 0, priceOutput: 0, keyUrl: 'https://console.anthropic.com/settings/keys' },
+  { label: 'Groq', provider: 'openai', baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', priceInput: 0.59, priceOutput: 0.79, keyUrl: 'https://console.groq.com/keys' },
+  { label: 'OpenRouter', provider: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: 'meta-llama/llama-3.3-70b-instruct', priceInput: 0.13, priceOutput: 0.4, keyUrl: 'https://openrouter.ai/keys' },
+  { label: 'Together', provider: 'openai', baseUrl: 'https://api.together.xyz/v1', model: 'meta-llama/Llama-3.3-70B-Instruct-Turbo', priceInput: 0.88, priceOutput: 0.88, keyUrl: 'https://api.together.ai/settings/api-keys' },
   { label: 'Ollama', provider: 'openai', baseUrl: 'http://localhost:11434/v1', model: 'llama3.1', priceInput: 0, priceOutput: 0 },
   { label: 'Custom link', provider: 'openai', baseUrl: '', model: '', priceInput: 0, priceOutput: 0 },
 ]
@@ -21,6 +20,14 @@ const PRESETS: { label: string; provider: AIProviderName; baseUrl: string; model
 const KEY_SOURCE = { app: 'Saved', env: 'From the server .env', '': 'Not set yet' } as const
 const DEFAULT_CLAUDE = 'claude-opus-5-5'
 const LINK_RE = /^https?:\/\/\S+$/
+
+/** Says what to do about the provider errors admins meet most; anything else is shown as it came. */
+const explain = (error = 'No answer') => {
+  if (/credit balance|insufficient.*(quota|credit|balance)/i.test(error)) return 'The key works, but its account has no API credit.'
+  if (/\b401\b|invalid.*api.?key/i.test(error)) return 'That key was rejected. Check it and paste it again.'
+  if (/connection refused/i.test(error)) return "Nothing is answering at that link. If it's Ollama, start it first."
+  return error
+}
 
 export function AIProviderPanel({ provider }: { provider: AIProvider }) {
   const update = useUpdateAI()
@@ -50,16 +57,22 @@ export function AIProviderPanel({ provider }: { provider: AIProvider }) {
   const link = useDebouncedValue(form.baseUrl.trim(), 500)
   const key = useDebouncedValue(form.apiKey.trim(), 500)
   const savedKey = form.provider === provider.name && provider.keySource !== ''
-  const models = useAIModels({ provider: form.provider, baseUrl: openai ? link : '', apiKey: key, enabled: openai ? LINK_RE.test(link) : Boolean(key) || savedKey })
+  const custom = preset === 'Custom link'
+  const keyless = preset === 'Ollama'
+  const keyUrl = PRESETS.find((p) => p.label === preset)?.keyUrl
+  // The app holds one key for all OpenAI-compatible links, so a saved key only counts for the saved link.
+  const hasKey = savedKey && (!openai || form.baseUrl.trim() === provider.baseUrl)
+  const canList = keyUrl ? hasKey || Boolean(key) : LINK_RE.test(link)
+  const models = useAIModels({ provider: form.provider, baseUrl: openai ? link : '', apiKey: key, enabled: canList })
   const options = (models.data?.models ?? []).map((m) => ({ value: m.id, label: m.name }))
   const listError = models.data?.error ?? (models.error ? models.error.message : '')
   const modelFooter = models.isFetching
     ? null
     : listError
-      ? `Couldn't list models: ${listError}. You can still type a name.`
+      ? `Couldn't list models. You can still type a name.`
       : models.data
         ? `${options.length} ${options.length === 1 ? 'model' : 'models'} on this link`
-        : openai
+        : custom
           ? 'Add the link to see its models.'
           : 'Add the key to see the models.'
 
@@ -67,23 +80,13 @@ export function AIProviderPanel({ provider }: { provider: AIProvider }) {
   const invalid = openai && (!LINK_RE.test(form.baseUrl.trim()) || !form.model.trim() || Number.isNaN(prices.priceInput) || Number.isNaN(prices.priceOutput))
 
   const payload = () => ({ provider: form.provider, baseUrl: openai ? form.baseUrl.trim() : '', model: form.model.trim(), ...(openai ? prices : {}), ...(form.apiKey.trim() ? { apiKey: form.apiKey.trim() } : {}) })
-  // Test checks the saved setup, so unsaved changes are saved first.
+  // One button: it saves any changes, then checks the setup answers.
   const dirty =
     form.provider !== provider.name ||
     (openai && form.baseUrl.trim() !== provider.baseUrl) ||
     form.model.trim() !== provider.model ||
     form.apiKey.trim() !== '' ||
     (openai && (prices.priceInput !== provider.priceInput || prices.priceOutput !== provider.priceOutput))
-
-  const save = () =>
-    update.mutate(payload(), {
-      onSuccess: () => {
-        set({ apiKey: '' })
-        setResult(null)
-        toast.success('AI setup saved')
-      },
-      onError: (e) => toast.error("Couldn't save that", { body: e.message }),
-    })
 
   const [testing, setTesting] = useState(false)
   const runTest = async () => {
@@ -101,7 +104,16 @@ export function AIProviderPanel({ provider }: { provider: AIProvider }) {
       setTesting(false)
     }
   }
-  const keyNote = savedKey ? `${KEY_SOURCE[provider.keySource]}${provider.keyHint ? ` · ${provider.keyHint}` : ''}. Leave empty to keep it.` : openai ? 'Not needed for a local Ollama.' : 'From console.anthropic.com → API keys.'
+  const needsKey = Boolean(keyUrl) && !hasKey && !form.apiKey.trim()
+  const keyNote = hasKey ? (
+    `${KEY_SOURCE[provider.keySource]}${provider.keyHint ? ` · ${provider.keyHint}` : ''}. Leave empty to keep it.`
+  ) : keyUrl ? (
+    <a href={keyUrl} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">
+      Get a {preset} key
+    </a>
+  ) : (
+    'Only if your link needs one.'
+  )
 
   return (
     <Panel
@@ -132,14 +144,14 @@ export function AIProviderPanel({ provider }: { provider: AIProvider }) {
               </button>
             ))}
           </div>
-          {openai && <Input aria-label="Link URL" value={form.baseUrl} placeholder="https://api.example.com/v1" onChange={(e) => set({ baseUrl: e.target.value })} />}
+          {custom && <Input aria-label="Link URL" value={form.baseUrl} placeholder="https://api.example.com/v1" onChange={(e) => set({ baseUrl: e.target.value })} />}
         </div>
       </Field>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="API key" hint={keyNote}>
-          <Input type="password" autoComplete="new-password" data-1p-ignore value={form.apiKey} placeholder={savedKey ? '••••••••' : openai ? 'Optional' : 'sk-ant-…'} onChange={(e) => set({ apiKey: e.target.value })} />
-        </Field>
+        {!keyless && <Field label="API key" hint={keyNote}>
+          <Input type="password" autoComplete="new-password" data-1p-ignore value={form.apiKey} placeholder={hasKey ? '••••••••' : keyUrl ? 'Paste your key' : 'Optional'} onChange={(e) => set({ apiKey: e.target.value })} />
+        </Field>}
         <Field label="Model" hint={modelFooter ?? 'Loading models…'}>
           <Combobox
             aria-label="Model"
@@ -152,7 +164,7 @@ export function AIProviderPanel({ provider }: { provider: AIProvider }) {
             allowCustom
           />
         </Field>
-        {openai && (
+        {custom && (
           <>
             <Field label="Input price" hint="US dollars per million tokens, for caps.">
               <Input inputMode="decimal" leading={<span className="text-sm text-fg-muted">$</span>} value={form.priceInput} onChange={(e) => set({ priceInput: e.target.value })} />
@@ -165,16 +177,13 @@ export function AIProviderPanel({ provider }: { provider: AIProvider }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button loading={update.isPending} disabled={invalid} onClick={save}>
-          Save
-        </Button>
-        <Button variant="secondary" leading={<Lightning />} loading={testing} disabled={dirty ? invalid : !provider.ready} onClick={runTest}>
-          {dirty ? 'Save and test' : 'Test connection'}
+        <Button variant={dirty ? 'primary' : 'secondary'} leading={dirty ? undefined : <Lightning />} loading={testing} disabled={dirty ? invalid || needsKey : !provider.ready} onClick={runTest}>
+          {dirty ? 'Save' : 'Test again'}
         </Button>
         {result && (
           <p className={cn('flex items-center gap-1.5 text-sm', result.ok ? 'text-success-fg' : 'text-danger-fg')} role="status">
             {result.ok ? <CheckCircle className="size-4" /> : <WarningCircle className="size-4" />}
-            {result.ok ? `${result.model} answered in ${(result.latencyMs / 1000).toFixed(1)}s` : (result.error ?? 'No answer')}
+            {result.ok ? `${result.model} answered in ${(result.latencyMs / 1000).toFixed(1)}s` : explain(result.error)}
           </p>
         )}
       </div>
