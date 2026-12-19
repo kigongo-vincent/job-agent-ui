@@ -78,7 +78,7 @@ function Editor({ saved }: { saved: Preferences }) {
         <TagInput value={s.titles} onChange={(titles) => setS({ titles })} placeholder="e.g. Backend Developer" max={10} />
       </Section>
 
-      <Section title="Level and type" sub="Jobs outside these are skipped.">
+      <Section title="Level and type" sub="The agent won't apply to jobs outside these.">
         <div className="grid gap-6 lg:grid-cols-2">
           <Field label="Seniority">
             <Chips label="Seniority" options={SENIORITY} value={s.seniority} onChange={(seniority) => setS({ seniority })} />
@@ -121,7 +121,7 @@ function Editor({ saved }: { saved: Preferences }) {
         )}
       </Section>
 
-      <Section title="Pay" sub="Jobs that state a lower salary are skipped. Jobs with no salary still show.">
+      <Section title="Pay" sub="The agent won't apply to jobs that state clearly less. Many don't state pay.">
         <Field label={`Minimum monthly salary (${s.salaryCurrency})`} optional>
           <Input
             inputMode="numeric"

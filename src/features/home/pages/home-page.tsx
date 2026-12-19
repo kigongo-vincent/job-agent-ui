@@ -79,7 +79,7 @@ export function HomePage() {
 
       <motion.section variants={stagger(0.04)} className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatTile to="/pipeline" label="Need your input" value={data.counts.needsYou} attention={data.counts.needsYou > 0} icon={<HandWaving />} />
-        <StatTile to="/jobs" label="Jobs found" value={data.counts.discovered} icon={<Briefcase />} />
+        <StatTile to="/jobs" label="Jobs that fit" value={data.counts.discovered} icon={<Briefcase />} />
         <StatTile to="/pipeline" label="Applications sent" value={data.counts.sent} icon={<PaperPlaneTilt />} />
         <StatTile to="/prep" label="Interviews" value={data.counts.interviews} icon={<CalendarCheck />} />
       </motion.section>
@@ -282,7 +282,7 @@ function NeedsYou() {
 
 function TopMatches() {
   const { data, isPending } = useJobs('new', EMPTY_SEARCH)
-  const jobs = (data?.pages.flatMap((p) => p.items) ?? []).slice(0, 4)
+  const jobs = (data?.pages.flatMap((p) => p.items) ?? []).filter((j) => !j.blocker && j.score >= 55).slice(0, 4)
   return (
     <Panel
       title="Best new matches"
@@ -295,7 +295,7 @@ function TopMatches() {
       {isPending ? (
         <Skeleton className="h-40 rounded-lg" />
       ) : jobs.length === 0 ? (
-        <p className="rounded-lg bg-surface-2 p-4 text-sm text-fg-muted">No new matches right now. The next sweep may find some.</p>
+        <p className="rounded-lg bg-surface-2 p-4 text-sm text-fg-muted">Nothing new fits you well right now. The agent keeps looking.</p>
       ) : (
         <ul className="space-y-2">
           {jobs.map((j) => (

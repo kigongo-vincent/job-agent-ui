@@ -1,6 +1,8 @@
+import { CheckCircle, MinusCircle, Question, XCircle } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import { Badge } from '@/shared/ui'
 import { cn } from '@/shared/lib/cn'
+import type { JobCheck } from '../api/types'
 import { fitOf } from '../model/fit'
 
 const meterFill = {
@@ -26,6 +28,33 @@ export function FitMeter({ score, className }: { score: number; className?: stri
         ))}
       </span>
     </div>
+  )
+}
+
+const ANSWER = {
+  yes: { icon: <CheckCircle className="text-success" />, label: 'Yes' },
+  partly: { icon: <MinusCircle className="text-warning" />, label: 'Partly' },
+  no: { icon: <XCircle className="text-danger" />, label: 'No' },
+  unknown: { icon: <Question className="text-fg-subtle" />, label: 'Not stated' },
+} as const
+
+/** Everything the score is made of, one line each. */
+export function CheckList({ checks }: { checks: JobCheck[] }) {
+  return (
+    <ul className="space-y-3 rounded-lg bg-surface-2 p-4">
+      {checks.map((c) => (
+        <li key={c.name} className="flex gap-3 text-sm">
+          <span className="mt-px shrink-0 text-lg" role="img" aria-label={ANSWER[c.answer].label}>
+            {ANSWER[c.answer].icon}
+          </span>
+          <p className="min-w-0 text-fg-muted">
+            <span className="font-medium text-fg">{c.name}</span>
+            <br />
+            {c.text}
+          </p>
+        </li>
+      ))}
+    </ul>
   )
 }
 

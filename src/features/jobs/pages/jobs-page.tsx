@@ -13,7 +13,6 @@ import { useJobs, useWebSearch } from '../api/queries'
 import { EMPTY_SEARCH, type Job, type JobSearch, type JobsFilter } from '../api/types'
 import { FilterDrawer } from '../components/filter-drawer'
 import { activeFilterCount } from '../model/search'
-import { fitOf } from '../model/fit'
 import { JobCard } from '../components/job-card'
 import { JobDetailDrawer } from '../components/job-detail-drawer'
 
@@ -179,38 +178,19 @@ export function JobsPage() {
 
 /** Sections in reading order; empty ones are left out. */
 function groupJobs(jobs: Job[]) {
-  const groups = [
-    {
-      id: 'great',
-      title: 'Great fits',
-      body: 'Apply to these first.',
-      jobs: [] as Job[],
-    },
-    {
-      id: 'good',
-      title: 'Good fits',
-      body: 'Worth applying; a skill or two may be missing.',
-      jobs: [] as Job[],
-    },
-    {
-      id: 'other',
-      title: 'Worth a look',
-      body: 'Partial matches. Check before applying.',
-      jobs: [] as Job[],
-    },
-    {
-      id: 'flagged',
-      title: 'Possible scams',
-      body: 'The agent will not apply to these.',
-      jobs: [] as Job[],
-    },
-  ]
-  for (const j of jobs) {
-    const label = fitOf(j.score).label
-    const g = j.flags.length ? groups[3] : label === 'Great fit' ? groups[0] : label === 'Good fit' ? groups[1] : groups[2]
-    g!.jobs.push(j)
+  const groups = {
+    great: { id: 'great', title: 'Great fits', body: 'Apply to these first.', jobs: [] as Job[] },
+    good: { id: 'good', title: 'Good fits', body: 'Worth applying; a skill or two may be missing.', jobs: [] as Job[] },
+    partial: { id: 'partial', title: 'Worth a look', body: 'Partial matches. Check before applying.', jobs: [] as Job[] },
+    weak: { id: 'weak', title: 'Weak fits', body: 'You could apply, but a lot is missing.', jobs: [] as Job[] },
+    blocked: { id: 'blocked', title: 'Ruled out', body: 'Something in each of these rules you out. The agent skips them.', jobs: [] as Job[] },
+    flagged: { id: 'flagged', title: 'Possible scams', body: 'The agent will not apply to these.', jobs: [] as Job[] },
   }
-  return groups.filter((g) => g.jobs.length)
+  for (const j of jobs) {
+    const id = j.flags.length ? 'flagged' : j.blocker ? 'blocked' : j.score >= 85 ? 'great' : j.score >= 70 ? 'good' : j.score >= 55 ? 'partial' : 'weak'
+    groups[id].jobs.push(j)
+  }
+  return Object.values(groups).filter((g) => g.jobs.length)
 }
 
 const MODE_LABEL = {

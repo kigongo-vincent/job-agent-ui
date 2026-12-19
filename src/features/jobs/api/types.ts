@@ -5,6 +5,9 @@ export type JobState = 'new' | 'saved' | 'applied' | 'skipped'
 export type JobFeedback = 'up' | 'down' | null
 export type JobsFilter = 'all' | 'new' | 'saved' | 'flagged'
 
+/** One thing compared between the job and the profile. "unknown" means the advert doesn't say. */
+export type JobCheck = { name: string; answer: 'yes' | 'partly' | 'no' | 'unknown'; text: string }
+
 /** A discovered job with its explainable match score (SRS F7, F8). */
 export type Job = {
   id: string
@@ -24,6 +27,10 @@ export type Job = {
   matched: string[]
   missing: string[]
   rationale: string
+  /** What was compared to reach the score. */
+  checks: JobCheck[]
+  /** Why the user can't get this job or said they don't want it; null when nothing rules it out. */
+  blocker: string | null
   /** Scam or quality warnings. A flagged job is never auto-applied to. */
   flags: string[]
   state: JobState

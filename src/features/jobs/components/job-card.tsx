@@ -1,4 +1,4 @@
-import { BookmarkSimple, CalendarBlank, CaretRight, CheckCircle, Clock, MapPin, Money, PaperPlaneTilt, ThumbsDown, ThumbsUp, Warning, XCircle } from '@phosphor-icons/react'
+import { BookmarkSimple, CalendarBlank, CaretRight, CheckCircle, Clock, MapPin, Money, PaperPlaneTilt, Prohibit, ThumbsDown, ThumbsUp, Warning, XCircle } from '@phosphor-icons/react'
 import { motion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { Badge, Button, CompanyLogo } from '@/shared/ui'
@@ -46,7 +46,7 @@ export function JobCard({ job, onOpen }: { job: Job; onOpen: (id: string) => voi
               <Badge tone={fitOf(job.score).tone} className="sm:hidden">
                 {fitOf(job.score).label}
               </Badge>
-              {job.state === 'new' && !flagged && <Badge tone="primary">New</Badge>}
+              {job.state === 'new' && !flagged && !job.blocker && <Badge tone="primary">New</Badge>}
               {job.state === 'applied' && (
                 <Badge tone="success">
                   <CheckCircle className="size-3.5" /> Applied
@@ -75,6 +75,12 @@ export function JobCard({ job, onOpen }: { job: Job; onOpen: (id: string) => voi
               </Meta>
             )}
           </ul>
+          {job.blocker && (
+            <p className="flex items-start gap-1.5 text-sm text-fg max-sm:-mr-20">
+              <Prohibit className="mt-0.5 size-4 shrink-0 text-danger" />
+              {job.blocker}
+            </p>
+          )}
         </div>
 
         <div className="relative z-10 -mr-2 -mt-1 flex shrink-0 items-start gap-2 max-sm:gap-0">
@@ -98,7 +104,7 @@ export function JobCard({ job, onOpen }: { job: Job; onOpen: (id: string) => voi
       <div className="h-px bg-surface-2" />
       <div className="relative z-10 flex flex-wrap items-center gap-2 px-4 py-2.5 sm:px-6 sm:py-3">
         {job.state !== 'applied' && !flagged && (
-          <Button size="sm" leading={<PaperPlaneTilt />} disabled={busy} onClick={a.apply}>
+          <Button size="sm" variant={job.blocker ? 'secondary' : 'primary'} leading={<PaperPlaneTilt />} disabled={busy} onClick={a.apply}>
             Apply
           </Button>
         )}

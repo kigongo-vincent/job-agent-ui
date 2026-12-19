@@ -132,7 +132,7 @@ export function RolesStep({ state, onDone, onBack }: StepProps) {
       {parts.part === 'extras' && (
         <>
           <ChipGroup label="Opportunity types" options={TYPES} value={sp.opportunityTypes} onToggle={(v) => patch({ opportunityTypes: toggle(sp.opportunityTypes, v) })} />
-          <Field label="Minimum monthly salary" optional hint="Jobs that clearly pay less are skipped.">
+          <Field label="Minimum monthly salary" optional hint="The agent won't apply to jobs that clearly pay less.">
             <Input
               type="number"
               inputMode="numeric"

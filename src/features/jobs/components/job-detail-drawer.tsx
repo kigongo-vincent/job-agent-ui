@@ -15,7 +15,6 @@ import {
   Money,
   PaperPlaneTilt,
   SealCheck,
-  Sparkle,
   Target,
   Users,
   Warning,
@@ -29,7 +28,7 @@ import { useJobActions } from '../model/use-job-actions'
 import { JobMenu } from './job-menu'
 import type { JobDetail } from '../api/types'
 import { CHANNEL, MODE } from '../model/labels'
-import { DetailSection, Fact, FitMeter, SkillList } from './job-parts'
+import { CheckList, DetailSection, Fact, FitMeter, SkillList } from './job-parts'
 
 type Tab = 'job' | 'company'
 
@@ -129,15 +128,12 @@ function JobTab({ job }: { job: JobDetail }) {
         </p>
       </DetailSection>
 
-      <DetailSection title="Why it fits" icon={<Sparkle />}>
-        <p className="text-[0.9375rem] leading-relaxed text-fg">{job.rationale}</p>
+      <DetailSection title="How it fits" icon={<Target />}>
+        {job.checks.length > 0 ? <CheckList checks={job.checks} /> : <p className="text-[0.9375rem] leading-relaxed text-fg">{job.rationale}</p>}
         <div className="grid gap-3 sm:grid-cols-2">
           <SkillList title="Skills you have" skills={job.matched} tone="success" />
           <SkillList title="Skills you're missing" skills={job.missing} tone="neutral" />
         </div>
-        <p className="text-sm text-fg-muted">
-          Fit score <span className="font-semibold text-fg">{job.score} out of 100</span>, from your skills, experience level, location and salary.
-        </p>
       </DetailSection>
 
       {job.sections.length > 0 ? (
