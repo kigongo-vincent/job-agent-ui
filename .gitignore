@@ -6,3 +6,6 @@ dev-dist
 .env.*.local
 .DS_Store
 *.tsbuildinfo
+
+# Screenshots taken while testing
+/*.png
