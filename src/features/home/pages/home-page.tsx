@@ -27,7 +27,7 @@ import { appliedNote, fitOf, useApplyToJob, useJobs, useUnapplyJob, EMPTY_SEARCH
 import { openDraft, useApplications, useDeleteApplication, useRestoreApplication, type Application } from '@/features/pipeline'
 import { usePrep } from '@/features/prep'
 import { useSaveSettings, useSettings } from '@/features/settings'
-import { Badge, Button, CompanyLogo, Menu, MenuItem, MenuLabel, MenuSeparator, Skeleton } from '@/shared/ui'
+import { Badge, Button, CompanyLogo, Menu, MenuItem, MenuLabel, MenuSeparator, Skeleton, InstallButton } from '@/shared/ui'
 import { cn } from '@/shared/lib/cn'
 import { confirm } from '@/shared/lib/confirm'
 import { dateTime, relativeTime } from '@/shared/lib/format'
@@ -74,6 +74,7 @@ export function HomePage() {
             {status.label}
           </Badge>
           <PauseControl />
+          <InstallButton size="sm" className="lg:hidden" />
         </div>
       </motion.header>
 

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { setAgentHistory } from '@/features/agent'
 import { useSession, useSignOut } from '@/features/auth'
 import { toast } from '@/shared/lib/toast'
-import { Avatar, List, ListButton, ListLink, ListRow } from '@/shared/ui'
+import { Avatar, InstallButton, List, ListButton, ListLink, ListRow } from '@/shared/ui'
 import { FeedbackModal } from '../components/feedback-modal'
 import { HelpDrawer } from '../components/help-drawer'
 import { ThemeSwitch } from '../components/theme-switch'
@@ -31,6 +31,8 @@ export function YouPage() {
         </span>
         <CaretRight weight="bold" className="size-3.5 text-fg-subtle" />
       </Link>
+
+      <InstallButton className="w-full" />
 
       <List title="Your search">
         <ListLink to="/insights" icon={<ChartLineUp />}>

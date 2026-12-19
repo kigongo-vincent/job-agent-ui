@@ -2,7 +2,7 @@ import { motion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import { env } from '@/config/env'
-import { Logo, Photo } from '@/shared/ui'
+import { InstallButton, Logo, Photo } from '@/shared/ui'
 import { fadeUp, stagger } from '@/shared/lib/motion'
 
 type Props = {
@@ -43,9 +43,12 @@ export function AuthLayout({ icon, title, subtitle, children, aside }: Props) {
       </div>
 
       <section className="flex flex-col px-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-12 lg:px-16">
-        <Link to="/sign-in" className="self-start rounded-md" aria-label="Njia home">
-          <Logo />
-        </Link>
+        <div className="flex min-h-9 items-center justify-between gap-4">
+          <Link to="/sign-in" className="rounded-md" aria-label="Njia home">
+            <Logo />
+          </Link>
+          <InstallButton size="sm" />
+        </div>
         <motion.div variants={stagger(0.05)} initial="initial" animate="animate" className="mx-auto my-auto w-full max-w-sm space-y-7 py-12 max-sm:space-y-5 max-sm:py-5">
           <motion.div variants={fadeUp} className="space-y-3">
             {icon && <span className="grid size-11 place-items-center rounded-xl bg-primary-soft text-primary-ink [&>svg]:size-5.5">{icon}</span>}

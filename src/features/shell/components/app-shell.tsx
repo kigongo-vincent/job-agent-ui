@@ -2,7 +2,7 @@ import { Briefcase, CaretLeft, Columns, House, NotePencil, UserCircle } from '@p
 import { Link, useRouterState } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { useApplications } from '@/features/pipeline'
-import { Logo, PullToRefresh, TabBar } from '@/shared/ui'
+import { InstallButton, Logo, PullToRefresh, TabBar } from '@/shared/ui'
 import { SideNav } from './side-nav'
 import { UserMenu } from './user-menu'
 
@@ -21,7 +21,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside className="hidden h-dvh flex-col gap-8 bg-surface-1 px-3 py-5 lg:flex">
         <Logo className="px-2" />
         <SideNav />
-        <UserMenu />
+        <div className="space-y-2">
+          <InstallButton size="sm" className="w-full" />
+          <UserMenu />
+        </div>
       </aside>
 
       <PullToRefresh className="lg:h-dvh">

@@ -3,7 +3,7 @@ import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { useSession, useSignOut } from '@/features/auth'
 import { ThemeSwitch } from '@/features/shell'
-import { Avatar, Button, Logo, PullToRefresh, TabBar } from '@/shared/ui'
+import { InstallButton, Avatar, Button, Logo, PullToRefresh, TabBar } from '@/shared/ui'
 import { ADMIN_MORE, ADMIN_NAV, ADMIN_TABS } from '../model/nav'
 
 /** The admin console frame: its own navigation, separate from the job-seeker app. */
@@ -69,6 +69,7 @@ function AdminAccount() {
 
   return (
     <div className="space-y-3">
+      <InstallButton size="sm" className="w-full" />
       <div className="flex items-center justify-between rounded-md bg-surface-2 px-3 py-2">
         <span className="text-sm text-fg-muted">Theme</span>
         <ThemeSwitch />
