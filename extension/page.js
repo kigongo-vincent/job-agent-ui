@@ -64,7 +64,7 @@ globalThis.njiaPage = // Runs inside the employer's page. Every call evaluates t
   }
   const hintOf = (el) => short(named(el.getAttribute('aria-describedby')), 200)
   const mustFill = (el, label) => el.required || el.getAttribute('aria-required') === 'true' || /\*\s*$|\*|\(required\)/i.test(label)
-  const tidy = (label) => short(clean(label.replace(/\(required\)/gi, '').replace(/[*✱]/g, '').replace(/\s*:\s*$/, '')))
+  const tidy = (label) => short(clean(label.replace(/\(required\)/gi, '').replace(/[*✱]/g, '').replace(/\(\s*\)/g, '').replace(/\s*:\s*$/, '')))
 
   const CONTROLS = 'input, select, textarea, [role=radio], [role=checkbox]'
   const skipped = new Set(['hidden', 'submit', 'button', 'image', 'reset', 'search'])

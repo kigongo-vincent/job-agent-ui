@@ -9,7 +9,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { env } from "@/config/env";
 import { cn } from "@/shared/lib/cn";
 import { toast } from "@/shared/lib/toast";
@@ -49,8 +49,16 @@ function Site({ app }: { app: Application }) {
   const { on, state, fill, loaded } = useAutofill(app.id, !!data?.fillable);
   const [tab, setTab] = useState<"form" | "answers">("form");
   const [setup, setSetup] = useState(false);
+  const opened = useRef(false);
+  const onOpen = () => void (opened.current = true);
   const onFill = () => {
-    if (on) return fill();
+    if (on) {
+      if (!data || data.framed || opened.current) return fill();
+      // Nothing to fill until it's open. The extension fills it once it loads.
+      opened.current = true;
+      window.open(data.url, "_blank", "noopener,noreferrer");
+      return;
+    }
     setSetup(true);
     setTab("answers");
   };
@@ -71,7 +79,12 @@ function Site({ app }: { app: Application }) {
         </div>
         {data && (
           <Button variant="secondary" size="sm" asChild>
-            <a href={data.url} target="_blank" rel="noreferrer">
+            <a
+              href={data.url}
+              target="_blank"
+              rel="noreferrer"
+              onClick={onOpen}
+            >
               Open in a tab <ArrowSquareOut className="size-4" />
             </a>
           </Button>
@@ -130,7 +143,7 @@ function Site({ app }: { app: Application }) {
                   className="size-full"
                 />
               ) : (
-                <NotFramed page={data} on={on} />
+                <NotFramed page={data} on={on} onOpen={onOpen} />
               )}
             </div>
             <aside
@@ -161,7 +174,15 @@ function Site({ app }: { app: Application }) {
   );
 }
 
-function NotFramed({ page, on }: { page: FormPageInfo; on: boolean }) {
+function NotFramed({
+  page,
+  on,
+  onOpen,
+}: {
+  page: FormPageInfo;
+  on: boolean;
+  onOpen: () => void;
+}) {
   return (
     <div className="grid size-full place-items-center p-6">
       <div className="max-w-sm space-y-4 text-center">
@@ -174,11 +195,16 @@ function NotFramed({ page, on }: { page: FormPageInfo; on: boolean }) {
           {page.advert
             ? "Open it, follow what it says, and copy your answers from here."
             : on
-            ? "Open it from here and Njia fills in the form there."
+            ? "Press Fill this page. Njia opens it in a new tab and fills it in."
             : "Open it, then copy your answers from here, or press Fill this page."}
         </p>
         <Button variant="secondary" asChild>
-          <a href={page.url} target="_blank" rel="noreferrer">
+          <a
+            href={page.url}
+            target="_blank"
+            rel="noreferrer"
+            onClick={onOpen}
+          >
             {page.advert ? "Open the advert" : "Open their form"}{" "}
             <ArrowSquareOut className="size-4" />
           </a>
