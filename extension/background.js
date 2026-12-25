@@ -15,10 +15,15 @@ const setOpened = (opened) => chrome.storage.session.set({ opened })
 
 const within = (promise, ms) => Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(null), ms))])
 
+// A whole page checking that a person is there. Nothing runs in it: the form
+// comes after the person has passed.
+const isCheck = (tab) => /[?&]__cf_chl_/.test(tab?.url || '') || /^(just a moment|attention required)/i.test(tab?.title || '')
+
 /** Runs func in every frame of a tab, or in one. Frames that refuse are skipped. */
 async function run(tabId, frameIds, func, args = []) {
   const target = frameIds ? { tabId, frameIds } : { tabId, allFrames: true }
   try {
+    if (isCheck(await chrome.tabs.get(tabId))) return []
     await within(chrome.scripting.executeScript({ target, files: ['page.js'], injectImmediately: true }), 8_000)
     return (await within(chrome.scripting.executeScript({ target, func, args, injectImmediately: true }), 90_000)) ?? []
   } catch {
@@ -95,8 +100,8 @@ const tell = async (tabId, type) => {
   return true
 }
 
-chrome.tabs.onUpdated.addListener((tabId, change) => {
-  if (change.status === 'complete') void tell(tabId, 'loaded')
+chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
+  if (change.status === 'complete' && !isCheck(tab)) void tell(tabId, 'loaded')
 })
 
 // The toolbar button fills in the next page of a longer form.
