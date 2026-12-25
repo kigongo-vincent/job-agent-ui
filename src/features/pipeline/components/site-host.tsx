@@ -48,6 +48,12 @@ function Site({ app }: { app: Application }) {
   const { data, error, isPending } = useFormPage(app.id);
   const { on, state, fill, loaded } = useAutofill(app.id, !!data?.fillable);
   const [tab, setTab] = useState<"form" | "answers">("form");
+  const [setup, setSetup] = useState(false);
+  const onFill = () => {
+    if (on) return fill();
+    setSetup(true);
+    setTab("answers");
+  };
 
   return (
     <>
@@ -134,7 +140,7 @@ function Site({ app }: { app: Application }) {
               )}
             >
               <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4">
-                {on && <Progress state={state} />}
+                {on ? <Progress state={state} /> : setup && <Setup />}
                 {data ? (
                   <Answers page={data} />
                 ) : (
@@ -143,7 +149,12 @@ function Site({ app }: { app: Application }) {
               </div>
             </aside>
           </div>
-          <Footer app={app} on={on} state={state} fill={fill} />
+          <Footer
+            app={app}
+            canFill={!!data?.fillable}
+            state={state}
+            fill={onFill}
+          />
         </>
       )}
     </>
@@ -164,7 +175,7 @@ function NotFramed({ page, on }: { page: FormPageInfo; on: boolean }) {
             ? "Open it, follow what it says, and copy your answers from here."
             : on
             ? "Open it from here and Njia fills in the form there."
-            : "Open it, then copy your answers from here."}
+            : "Open it, then copy your answers from here, or press Fill this page."}
         </p>
         <Button variant="secondary" asChild>
           <a href={page.url} target="_blank" rel="noreferrer">
@@ -174,6 +185,35 @@ function NotFramed({ page, on }: { page: FormPageInfo; on: boolean }) {
         </Button>
       </div>
     </div>
+  );
+}
+
+/** Browsers only let an extension type into another site's form. */
+function Setup() {
+  return (
+    <section
+      role="status"
+      className="space-y-3 rounded-lg bg-surface-2 p-3 text-sm text-fg"
+    >
+      <p className="font-medium">Add the Njia extension to fill forms</p>
+      <p className="text-fg-muted">
+        You do this once, in Chrome or Edge on a computer.
+      </p>
+      <Button variant="secondary" size="sm" asChild>
+        <a href="/njia-extension.zip" download>
+          Download it <DownloadSimple className="size-4" />
+        </a>
+      </Button>
+      <ol className="list-decimal space-y-1 pl-5 text-fg-muted">
+        <li>Unzip the file and keep the folder.</li>
+        <li>
+          Open <span className="select-all text-fg">chrome://extensions</span>{" "}
+          and turn on Developer mode.
+        </li>
+        <li>Choose Load unpacked and pick the folder.</li>
+        <li>Come back here and press Fill this page.</li>
+      </ol>
+    </section>
   );
 }
 
@@ -324,12 +364,12 @@ function Answers({ page }: { page: FormPageInfo }) {
 
 function Footer({
   app,
-  on,
+  canFill,
   state,
   fill,
 }: {
   app: Application;
-  on: boolean;
+  canFill: boolean;
   state: FillState;
   fill: () => void;
 }) {
@@ -352,7 +392,7 @@ function Footer({
       <p className="flex-1 text-xs text-fg-muted max-sm:hidden">
         Press send on their form, then tell Njia.
       </p>
-      {on && (
+      {canFill && (
         <Button
           variant="secondary"
           onClick={fill}

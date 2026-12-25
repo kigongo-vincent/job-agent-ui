@@ -37,7 +37,7 @@ export default defineConfig(({ mode }) => {
           navigateFallback: '/index.html',
           // Never precache dev-only code (MSW) into users' devices.
           // API data is cached by React Query (IndexedDB), not by the SW.
-          navigateFallbackDenylist: [/^\/api\//],
+          navigateFallbackDenylist: [/^\/api\//, /\.zip$/],
         },
       }),
     ],
