@@ -9,7 +9,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { env } from "@/config/env";
 import { cn } from "@/shared/lib/cn";
 import { toast } from "@/shared/lib/toast";
@@ -18,6 +18,7 @@ import { useFormPage, useSendDraft } from "../api/queries";
 import type { Application, FormPageInfo } from "../api/types";
 import { closeSite, useSiteHost } from "../model/site-store";
 import { useAutofill, type FillState } from "../model/use-autofill";
+import { ExtensionSetup } from "./extension-setup";
 
 /** Mount once (the app shell). Anything can then call openSite(app). */
 export function SiteHost() {
@@ -26,17 +27,7 @@ export function SiteHost() {
     <Dialog.Root open={open} onOpenChange={(o) => !o && closeSite()}>
       <Dialog.Portal>
         <Dialog.Overlay className="drawer-overlay fixed inset-0 z-40 bg-overlay" />
-        <Dialog.Content
-          // A stray click beside the window mustn't lose a half-filled form.
-          onInteractOutside={(e) => e.preventDefault()}
-          onOpenAutoFocus={(e) => {
-            e.preventDefault();
-            (e.currentTarget as HTMLElement).focus();
-          }}
-          className="drawer-overlay fixed inset-0 z-50 flex flex-col overflow-hidden bg-surface-1 pt-[env(safe-area-inset-top)] outline-none ring-surface-3 sm:inset-4 sm:rounded-2xl sm:pt-0 sm:ring-1"
-        >
-          {app && <Site key={app.id} app={app} />}
-        </Dialog.Content>
+        {app && <Site key={app.id} app={app} />}
       </Dialog.Portal>
     </Dialog.Root>
   );
@@ -44,47 +35,61 @@ export function SiteHost() {
 
 const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 
+/** Their form beside your answers when their site allows it, or else a small window that opens it in a tab. */
 function Site({ app }: { app: Application }) {
   const { data, error, isPending } = useFormPage(app.id);
   const { on, state, fill, loaded } = useAutofill(app.id, !!data?.fillable);
   const [tab, setTab] = useState<"form" | "answers">("form");
+  const [opened, setOpened] = useState(false);
   const [setup, setSetup] = useState(false);
-  const opened = useRef(false);
-  const onOpen = () => void (opened.current = true);
+  const framed = !!data?.framed;
+
+  // The extension announces itself as soon as it's added.
+  const adding = setup && on;
+  useEffect(() => {
+    if (adding)
+      toast.success("Extension added", {
+        body: "Njia can fill in this form now.",
+      });
+  }, [adding]);
+
   const onFill = () => {
-    if (on) {
-      if (!data || data.framed || opened.current) return fill();
-      // Nothing to fill until it's open. The extension fills it once it loads.
-      opened.current = true;
-      window.open(data.url, "_blank", "noopener,noreferrer");
-      return;
-    }
-    setSetup(true);
-    setTab("answers");
+    if (!on) return setSetup(true);
+    if (!data || framed || opened) return fill();
+    // Nothing to fill until it's open. The extension fills it once it loads.
+    setOpened(true);
+    window.open(data.url, "_blank", "noopener,noreferrer");
   };
 
   return (
-    <>
-      <header className="flex shrink-0 items-center gap-3 px-4 py-3 sm:px-5">
-        <span className="max-sm:hidden">
-          <CompanyLogo name={app.company} src={app.companyLogo} size="sm" />
-        </span>
+    <Dialog.Content
+      // A stray click beside the window mustn't lose a half-filled form.
+      onInteractOutside={(e) => e.preventDefault()}
+      onOpenAutoFocus={(e) => {
+        e.preventDefault();
+        (e.currentTarget as HTMLElement).focus();
+      }}
+      className={cn(
+        "drawer-overlay fixed inset-0 z-50 flex flex-col overflow-hidden bg-surface-1 pt-[env(safe-area-inset-top)] outline-none ring-surface-3 sm:rounded-2xl sm:pt-0 sm:ring-1",
+        framed
+          ? "sm:inset-4"
+          : "sm:inset-auto sm:left-1/2 sm:top-1/2 sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)] sm:max-w-2xl sm:-translate-x-1/2 sm:-translate-y-1/2",
+      )}
+    >
+      <header className="flex shrink-0 items-center gap-3 px-4 py-3 sm:px-6 sm:py-4">
+        <CompanyLogo name={app.company} src={app.companyLogo} size="sm" />
         <div className="min-w-0 flex-1">
           <Dialog.Title className="truncate font-semibold text-fg">
             {app.title}
           </Dialog.Title>
           <Dialog.Description className="truncate text-sm text-fg-muted">
-            {data ? hostOf(data.url) : app.company}
+            {app.company}
+            {data && ` · ${hostOf(data.url)}`}
           </Dialog.Description>
         </div>
-        {data && (
-          <Button variant="secondary" size="sm" asChild>
-            <a
-              href={data.url}
-              target="_blank"
-              rel="noreferrer"
-              onClick={onOpen}
-            >
+        {data && framed && (
+          <Button variant="ghost" size="sm" className="max-sm:hidden" asChild>
+            <a href={data.url} target="_blank" rel="noreferrer">
               Open in a tab <ArrowSquareOut className="size-4" />
             </a>
           </Button>
@@ -98,10 +103,20 @@ function Site({ app }: { app: Application }) {
       </header>
 
       {error ? (
-        <p className="m-4 rounded-md bg-danger-soft p-4 text-sm text-danger-fg sm:m-5">
+        <p className="m-4 rounded-lg bg-danger-soft p-4 text-sm text-danger-fg sm:m-6 sm:mt-2">
           {error.message}
         </p>
-      ) : (
+      ) : isPending ? (
+        <div className="flex-1 space-y-6 px-4 pb-6 sm:px-6">
+          <p
+            role="status"
+            className="flex items-center gap-2 rounded-xl bg-surface-2 p-5 text-sm text-fg-muted"
+          >
+            <CircleNotch className="size-4 animate-spin" /> Finding their form…
+          </p>
+          <Skeleton className="h-56 rounded-xl" />
+        </div>
+      ) : framed ? (
         <>
           <div className="px-4 pb-3 lg:hidden">
             <Segmented
@@ -115,132 +130,126 @@ function Site({ app }: { app: Application }) {
               ]}
             />
           </div>
-          <div className="flex min-h-0 flex-1">
+          {/* The form can be long, so say how filling goes where it's always seen. */}
+          {on && state.step !== "idle" && (
+            <div
+              className={cn("px-4 pb-3 lg:hidden", tab !== "form" && "hidden")}
+            >
+              <Progress state={state} />
+            </div>
+          )}
+          <div className="flex min-h-0 flex-1 lg:gap-2 lg:px-2">
             {/* Hidden rather than removed, so the form keeps what's in it. */}
             <div
               className={cn(
-                "min-w-0 flex-1",
+                "min-w-0 flex-1 overflow-hidden lg:rounded-xl",
                 tab !== "form" && "max-lg:hidden",
               )}
             >
-              {isPending ? (
-                <p
-                  role="status"
-                  className="flex size-full items-center justify-center gap-2 p-6 text-sm text-fg-muted"
-                >
-                  <CircleNotch className="size-4 animate-spin" /> Finding their
-                  form…
-                </p>
-              ) : data.framed ? (
-                <iframe
-                  title={`${app.company}’s application form`}
-                  src={data.url}
-                  onLoad={loaded}
-                  // Everything a form needs, except leaving Njia's own tab.
-                  sandbox="allow-forms allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"
-                  allow="clipboard-write"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  className="size-full"
-                />
-              ) : (
-                <NotFramed page={data} on={on} onOpen={onOpen} />
-              )}
+              <iframe
+                title={`${app.company}’s application form`}
+                src={data.url}
+                onLoad={loaded}
+                // Everything a form needs, except leaving Njia's own tab.
+                sandbox="allow-forms allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"
+                allow="clipboard-write"
+                referrerPolicy="strict-origin-when-cross-origin"
+                className="size-full"
+              />
             </div>
             <aside
               className={cn(
-                "flex min-h-0 w-full flex-col lg:w-80",
+                "min-h-0 w-full space-y-6 overflow-y-auto overscroll-contain px-4 py-2 lg:w-88",
                 tab !== "answers" && "max-lg:hidden",
               )}
             >
-              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4">
-                {on ? <Progress state={state} /> : setup && <Setup />}
-                {data ? (
-                  <Answers page={data} />
-                ) : (
-                  <Skeleton className="h-64 rounded-lg" />
-                )}
-              </div>
+              {on && <Progress state={state} />}
+              <Answers page={data} />
             </aside>
           </div>
-          <Footer
-            app={app}
-            canFill={!!data?.fillable}
-            state={state}
-            fill={onFill}
-          />
         </>
+      ) : (
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 pb-4 sm:px-6">
+          <OpenForm
+            page={data}
+            opened={opened}
+            onOpen={() => setOpened(true)}
+            onFill={onFill}
+          />
+          {on && <Progress state={state} />}
+          <Answers page={data} wide />
+        </div>
       )}
-    </>
+
+      {data && (
+        <Footer
+          app={app}
+          // In the small window, the card above has this button until the form is open.
+          canFill={data.fillable && (framed || opened)}
+          ready={framed || opened}
+          state={state}
+          fill={onFill}
+        />
+      )}
+      <ExtensionSetup open={setup && !on} onOpenChange={setSetup} />
+    </Dialog.Content>
   );
 }
 
-function NotFramed({
+/** For sites that can't be shown inside Njia: what happens next, and the button that does it. */
+function OpenForm({
   page,
-  on,
+  opened,
   onOpen,
+  onFill,
 }: {
   page: FormPageInfo;
-  on: boolean;
+  opened: boolean;
   onOpen: () => void;
+  onFill: () => void;
 }) {
-  return (
-    <div className="grid size-full place-items-center p-6">
-      <div className="max-w-sm space-y-4 text-center">
-        <p className="font-semibold text-fg">
-          {page.advert
-            ? `${hostOf(page.url)} only has the advert`
-            : `${hostOf(page.url)} only opens in its own tab`}
-        </p>
-        <p className="text-sm text-fg-muted">
-          {page.advert
-            ? on
-              ? "Open it and press Apply there. Njia fills in the form that opens."
-              : "Open it, follow what it says, and copy your answers from here."
-            : on
-            ? "Press Fill this page. Njia opens it in a new tab and fills it in."
-            : "Open it, then copy your answers from here, or press Fill this page."}
-        </p>
-        <Button variant="secondary" asChild>
-          <a
-            href={page.url}
-            target="_blank"
-            rel="noreferrer"
-            onClick={onOpen}
-          >
-            {page.advert ? "Open the advert" : "Open their form"}{" "}
-            <ArrowSquareOut className="size-4" />
-          </a>
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-/** Browsers only let an extension type into another site's form. */
-function Setup() {
-  return (
-    <section
-      role="status"
-      className="space-y-3 rounded-lg bg-surface-2 p-3 text-sm text-fg"
+  const host = hostOf(page.url);
+  const [title, text] = !page.fillable
+    ? [`Apply on ${host}`, "Njia can’t fill in this site. Copy your answers from below."]
+    : page.advert
+      ? opened
+        ? ["Now press Apply on their page", "Njia fills in the form that opens. Check it, then send it."]
+        : [`${host} only has the advert`, "Njia opens it in a new tab. Press Apply there, and Njia fills in the form that opens."]
+      : opened
+        ? ["Their form is open in another tab", "Njia fills it in once it has loaded. Check it, then send it."]
+        : [`${host} opens in a new tab`, "Njia opens their form and fills it in. You check it and send it."];
+  const link = (label: string, variant: "primary" | "secondary" | "ghost") => (
+    <Button
+      variant={variant}
+      // Lines its words up with the text above.
+      className={cn(opened && "sm:-ml-4")}
+      asChild
     >
-      <p className="font-medium">Add the Njia extension to fill forms</p>
-      <p className="text-fg-muted">
-        You do this once, in Chrome or Edge on a computer.
-      </p>
-      <Button variant="secondary" size="sm" asChild>
-        <a href="/njia-extension.zip" download>
-          Download it <DownloadSimple className="size-4" />
-        </a>
-      </Button>
-      <ol className="list-decimal space-y-1 pl-5 text-fg-muted">
-        <li>Unzip the file and keep the folder.</li>
-        <li>
-          Open <span className="select-all text-fg">chrome://extensions</span>{" "}
-          and turn on Developer mode.
-        </li>
-        <li>Choose Load unpacked and pick the folder.</li>
-        <li>Come back here and press Fill this page.</li>
-      </ol>
+      <a href={page.url} target="_blank" rel="noreferrer" onClick={onOpen}>
+        {label} <ArrowSquareOut className="size-4" />
+      </a>
+    </Button>
+  );
+  return (
+    <section className="space-y-4 rounded-xl bg-surface-2 p-5">
+      <div className="space-y-1">
+        <h3 className="font-semibold text-fg">{title}</h3>
+        <p className="text-sm text-fg-muted">{text}</p>
+      </div>
+      <div className="flex flex-wrap gap-2 max-sm:flex-col">
+        {opened ? (
+          link("Open it again", "ghost")
+        ) : page.fillable ? (
+          <>
+            <Button onClick={onFill} leading={<MagicWand />}>
+              {page.advert ? "Open the advert" : "Fill it in for me"}
+            </Button>
+            {link("Only open it", "ghost")}
+          </>
+        ) : (
+          link("Open their site", "primary")
+        )}
+      </div>
     </section>
   );
 }
@@ -304,8 +313,9 @@ function Progress({ state }: { state: FillState }) {
   );
 }
 
-function Answers({ page }: { page: FormPageInfo }) {
+function Answers({ page, wide }: { page: FormPageInfo; wide?: boolean }) {
   const [copied, setCopied] = useState<string | null>(null);
+  const list = cn("grid gap-1.5", wide && "sm:grid-cols-2");
   const copy = async (label: string, answer: string) => {
     try {
       await navigator.clipboard.writeText(answer);
@@ -318,9 +328,9 @@ function Answers({ page }: { page: FormPageInfo }) {
     <>
       <section className="space-y-2">
         <h3 className="text-sm font-semibold text-fg">Tap to copy</h3>
-        <ul className="space-y-1.5">
+        <ul className={list}>
           {page.details.map((d) => (
-            <li key={`${d.label} ${d.answer}`} className="flex gap-1.5">
+            <li key={`${d.label} ${d.answer}`} className="flex min-w-0 gap-1.5">
               <button
                 type="button"
                 onClick={() => void copy(d.label, d.answer)}
@@ -364,9 +374,9 @@ function Answers({ page }: { page: FormPageInfo }) {
       {page.files.length > 0 && (
         <section className="space-y-2">
           <h3 className="text-sm font-semibold text-fg">Files to attach</h3>
-          <ul className="space-y-1.5">
+          <ul className={list}>
             {page.files.map((f) => (
-              <li key={f.id}>
+              <li key={f.id} className="min-w-0">
                 <a
                   href={`${env.apiBase}/documents/${f.id}/file`}
                   className="flex items-center gap-3 rounded-lg bg-surface-2 px-3 py-2.5 transition-colors hover:bg-surface-3"
@@ -393,11 +403,14 @@ function Answers({ page }: { page: FormPageInfo }) {
 function Footer({
   app,
   canFill,
+  ready,
   state,
   fill,
 }: {
   app: Application;
   canFill: boolean;
+  /** Their form has been opened, so sending it is what's left. */
+  ready: boolean;
   state: FillState;
   fill: () => void;
 }) {
@@ -416,7 +429,7 @@ function Footer({
       },
     );
   return (
-    <footer className="flex shrink-0 items-center justify-end gap-3 px-4 py-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:[&>button]:flex-1 sm:px-5">
+    <footer className="flex shrink-0 items-center justify-end gap-3 px-4 py-3 sm:py-4 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:[&>button]:flex-1 sm:px-6">
       <p className="flex-1 text-xs text-fg-muted max-sm:hidden">
         Press send on their form, then tell Njia.
       </p>
@@ -431,6 +444,7 @@ function Footer({
         </Button>
       )}
       <Button
+        variant={ready ? "primary" : "secondary"}
         onClick={onApplied}
         loading={send.isPending}
         leading={<CheckCircle />}

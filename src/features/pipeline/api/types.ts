@@ -116,6 +116,8 @@ export type FormPageInfo = {
   advert: boolean;
   /** The extension may fill it in. */
   fillable: boolean;
+  /** It may have been sent already. */
+  maybeSent: boolean;
   details: { label: string; answer: string }[];
   files: { id: string; label: string; fileName: string }[];
 };
@@ -125,10 +127,14 @@ export type FormPage = {
   url: string;
   title: string;
   heading: string;
-  fields: { id: string; label: string; value?: string }[];
+  fields: { id: string; label: string; value?: string; required?: boolean }[];
   next: string;
   submit: string;
   password: boolean;
+  /** A visible check that a person is there. */
+  captcha?: boolean;
+  /** What the form itself says is wrong. */
+  problems?: string[];
 };
 
 /** What goes into one field; the extension fills it in. */

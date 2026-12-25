@@ -1,5 +1,6 @@
 // Reads and fills forms, only in frames inside Njia's tab and in tabs opened
-// from it. It never presses a site's send button.
+// from it. It presses a site's send button only while the user is playing their
+// applications in Njia, and never passes a check that a person is there.
 
 const NJIA = chrome.runtime.getManifest().content_scripts[0].matches
 const isNjia = (url) => NJIA.some((m) => (url || '').startsWith(m.slice(0, -1)))
@@ -34,8 +35,8 @@ async function run(tabId, frameIds, func, args = []) {
 const readFrame = async (njia, leave) => {
   if (njia.some((m) => location.href.startsWith(m.slice(0, -1))) || new RegExp(leave, 'i').test(location.hostname)) return null
   // Njia needs the questions, not the rest of the page.
-  const { url, title, heading, fields, next, submit, password } = await globalThis.njiaPage.read()
-  return { url, title, heading, fields, next, submit, password }
+  const { url, title, heading, fields, next, submit, password, captcha, problems } = await globalThis.njiaPage.read()
+  return { url, title, heading, fields, next, submit, password, captcha, problems }
 }
 
 const score = (page) => (!page || (!page.next && !page.submit) ? 0 : page.fields.length + (page.fields.some((f) => f.kind === 'file') ? 100 : 0))
@@ -63,6 +64,100 @@ async function fill(njiaTab, at, answers) {
   return done?.result ?? null
 }
 
+const mine = async (njiaTab, tabId) => (await opened())[tabId] === njiaTab
+
+/** Opens a form beside Njia, so the user can watch it being filled in. */
+async function show(njiaTab, url) {
+  const { protocol, hostname } = new URL(url)
+  if (!/^https?:$/.test(protocol) || isNjia(url) || LEAVE.test(hostname)) return null
+  const from = await opened()
+  let last = null
+  for (const id of Object.keys(from).map(Number).filter((id) => from[id] === njiaTab)) last = (await chrome.tabs.get(id).catch(() => null)) ?? last
+  const home = await chrome.windows.get((await chrome.tabs.get(njiaTab)).windowId)
+  let tab
+  if (last && last.windowId !== home.id) tab = await chrome.tabs.create({ windowId: last.windowId, url })
+  else {
+    const width = Math.round(home.width * 0.62)
+    // Chrome refuses a place that's mostly off the screen, so let it choose then.
+    const beside = await chrome.windows
+      .create({ url, focused: true, top: home.top, height: home.height, width, left: home.left + home.width - width })
+      .catch(() => chrome.windows.create({ url, focused: true }))
+    tab = beside.tabs[0]
+  }
+  await setOpened({ ...(await opened()), [tab.id]: njiaTab })
+  return { tabId: tab.id }
+}
+
+const pressFrame = async (url, id) => location.href === url && globalThis.njiaPage.press(id)
+const press = async (njiaTab, at, id) => (await mine(njiaTab, at.tabId)) && !!(await run(at.tabId, [at.frameId], pressFrame, [at.url, id]))[0]?.result
+
+const lookFrame = async (leave, ids) => (new RegExp(leave, 'i').test(location.hostname) ? null : globalThis.njiaPage.look(ids))
+const look = async (tabId, ids = []) => (await run(tabId, null, lookFrame, [LEAVE.source, ids])).map((r) => r.result).filter(Boolean)
+
+const parents = async () => (await chrome.storage.session.get('parents')).parents ?? {}
+
+/** What's on a tab and those opened from it, newest first, while the user is busy there. Null once they're all closed. */
+async function watch(njiaTab, root, ids) {
+  const [from, up] = [await opened(), await parents()]
+  const under = (id) => {
+    for (let at = id, n = 0; at !== undefined && n < 20; at = up[at], n++) if (at === root) return true
+    return false
+  }
+  const seen = []
+  for (const tabId of Object.keys(from).map(Number).filter((id) => from[id] === njiaTab && under(id)).sort((a, b) => b - a)) {
+    const tab = await chrome.tabs.get(tabId).catch(() => null)
+    if (!tab) continue
+    // Njia needs to know what kind of page it is, not what it says.
+    const pages = (await look(tabId, ids)).map(({ text, ...page }) => page)
+    seen.push({ tabId, check: isCheck(tab), loading: tab.status !== 'complete', pages })
+  }
+  return seen.length ? seen : null
+}
+
+async function focus(njiaTab, tabId) {
+  if (!(await mine(njiaTab, tabId))) return null
+  const tab = await chrome.tabs.update(tabId, { active: true })
+  await chrome.windows.update(tab.windowId, { focused: true })
+  return true
+}
+
+const THANKS = /thank(s| you)[^.!]{0,40}(appl(y|ying|ication)|interest|submi|response)|application[^.!]{0,30}(received|submitted|sent|complete)|(received|submitted|sent) your (application|cv|response)|successfully (submitted|applied|sent)|your response has been recorded|we.ll be in touch/gi
+const ALREADY = /already (applied|submitted)/i
+
+/** Presses send once, then waits for the site to say what became of it. */
+async function send(njiaTab, at, id) {
+  const before = (await look(at.tabId)).map((p) => p.text).join(' ')
+  if (!(await press(njiaTab, at, id))) return { status: 'blocked', reason: 'The page changed before it was sent.' }
+  let until = Date.now() + 25_000
+  let asked = false
+  let complained = false
+  while (Date.now() < until) {
+    await new Promise((resolve) => setTimeout(resolve, 1200))
+    const tab = await chrome.tabs.get(at.tabId).catch(() => null)
+    if (!tab) break
+    const pages = await look(at.tabId)
+    const text = pages.map((p) => p.text).join(' ')
+    if ([...text.matchAll(THANKS)].some(([m]) => !before.includes(m))) return { status: 'sent' }
+    if (pages.some((p) => p.url !== at.url && !p.controls && /thank|success|confirm|submitted|complete/i.test(new URL(p.url).pathname))) return { status: 'sent' }
+    if (ALREADY.test(text) && !ALREADY.test(before)) return { status: 'blocked', final: true, reason: 'Their site says you’ve already applied.' }
+    if (pages.some((p) => p.captcha) || isCheck(tab)) {
+      // Only the person can pass this, so ask, and give them time.
+      if (!asked) {
+        asked = true
+        until = Date.now() + 150_000
+        await focus(njiaTab, tab.id).catch(() => {})
+        await chrome.tabs.sendMessage(njiaTab, { type: 'person', at: { tabId: tab.id } }, { frameId: 0 }).catch(() => {})
+      }
+      continue
+    }
+    const problem = pages.find((p) => p.controls && p.problems.length)?.problems.slice(0, 2).join('; ')
+    // Said twice, so it isn't a message that comes and goes.
+    if (problem && complained) return { status: 'blocked', reason: `Their form says: ${problem}` }
+    complained = !!problem
+  }
+  return { status: 'unsure' }
+}
+
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   const tab = sender.tab?.id
   if (tab === undefined || sender.frameId !== 0 || !isNjia(sender.url)) return
@@ -71,6 +166,12 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     start: async () => setOpened(Object.fromEntries(Object.entries(await opened()).filter(([, njia]) => njia !== tab))),
     read: () => read(tab, message.at?.tabId),
     fill: () => fill(tab, message.at, message.answers),
+    show: () => show(tab, message.url),
+    watch: () => watch(tab, message.at.tabId, message.ids ?? []),
+    focus: () => focus(tab, message.at.tabId),
+    press: () => press(tab, message.at, message.press),
+    send: () => send(tab, message.at, message.press),
+    close: async () => ((await mine(tab, message.at.tabId)) ? chrome.tabs.remove(message.at.tabId) : null),
   }[message.type]
   if (!work) return
   work().then((r) => reply(r ?? null), () => reply(null))
@@ -83,7 +184,9 @@ chrome.tabs.onCreated.addListener(async (tab) => {
   const opener = await chrome.tabs.get(tab.openerTabId).catch(() => null)
   // A form often opens one more tab: that one belongs to Njia too.
   const njia = from[tab.openerTabId] ?? (isNjia(opener?.url) ? tab.openerTabId : undefined)
-  if (njia !== undefined) await setOpened({ ...from, [tab.id]: njia })
+  if (njia === undefined) return
+  await chrome.storage.session.set({ parents: { ...(await parents()), [tab.id]: tab.openerTabId } })
+  await setOpened({ ...from, [tab.id]: njia })
 })
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {

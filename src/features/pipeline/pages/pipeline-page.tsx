@@ -29,6 +29,7 @@ import { STAGE_NAME, useAppActions } from '../model/use-app-actions'
 import { toast } from '@/shared/lib/toast'
 import { useNavigate } from '@tanstack/react-router'
 import { STAGES, type Application, type Stage } from '../api/types'
+import { PlayApplications } from '../components/play-applications'
 import { SendCountdown } from '../components/send-countdown'
 import { STAGE } from '../model/stage-meta'
 
@@ -47,6 +48,8 @@ export function PipelinePage() {
           <h1 className="text-2xl font-semibold tracking-tight text-fg">Applications</h1>
           <p className="text-[0.9375rem] text-fg-muted max-sm:hidden">Every job you've applied to, from draft to offer.</p>
         </div>
+        <div className="flex shrink-0 gap-2">
+        <PlayApplications apps={data ?? []} />
         <Modal
           open={adding}
           onOpenChange={setAdding}
@@ -60,6 +63,7 @@ export function PipelinePage() {
         >
           <AddForm onDone={() => setAdding(false)} />
         </Modal>
+        </div>
       </header>
 
       {/* Same tab bar as Jobs; a stage tab narrows the board to that column. */}

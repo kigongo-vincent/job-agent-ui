@@ -98,7 +98,7 @@ export function useAutofill(id: string, allowed: boolean) {
     startForm().catch(() => undefined);
     // Tabs opened from here report when they've loaded; the frame's own onLoad calls `loaded`.
     return onExtension((e) => {
-      if (e.at && e.type !== "ready") void run(e.type === "loaded", e.at);
+      if (e.at && (e.type === "loaded" || e.type === "fill")) void run(e.type === "loaded", e.at);
     });
   }, [on, run]);
 

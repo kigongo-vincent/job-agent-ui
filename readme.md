@@ -21,7 +21,7 @@ All config goes through `src/config/env.ts`, which validates it at boot (zod). S
 
 ## Browser extension
 
-`extension/` fills in employers' forms opened from Njia, in the user's own browser. It never presses send.
+`extension/` fills in employers' forms opened from Njia, in the user's own browser. It presses send only while the user plays their applications (Applications → Play).
 To try it: `chrome://extensions` → turn on Developer mode → Load unpacked → pick `extension/`.
 `extension/page.js` is a copy of the API's `support/formfill/page.js`; change it there first.
 Users download it from the app as `public/njia-extension.zip`. After changing `extension/`, run `pnpm extension` to rebuild it.

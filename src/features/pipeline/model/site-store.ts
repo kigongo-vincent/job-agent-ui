@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { toast } from "@/shared/lib/toast";
 import type { Application } from "../api/types";
 
 /** Which employer's form is open in the shared window (mounted once in the app shell). */
@@ -12,7 +13,14 @@ const set = (next: typeof snap) => {
   subs.forEach((f) => f());
 };
 
-export const openSite = (app: Application) => set({ app, open: true });
+/** While applications are played, the extension is busy with them. */
+let locked = false;
+export const lockSite = (on: boolean) => void (locked = on);
+
+export const openSite = (app: Application) =>
+  locked
+    ? toast("Njia is filling in forms", { body: "Open this one when it’s done." })
+    : set({ app, open: true });
 export const closeSite = () => set({ ...snap, open: false }); // keep `app` so the closing animation still has content
 
 export const useSiteHost = () =>

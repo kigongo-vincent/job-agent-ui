@@ -234,15 +234,23 @@ export function useFillForm() {
   });
 }
 
+export const formPage = (id: string, signal?: AbortSignal) =>
+  http.get<FormPageInfo>(`/applications/${id}/form-page`, {
+    signal,
+    timeoutMs: 60_000,
+  });
+
+/** What became of a form the extension sends: "unsure" right before the click, then the answer. */
+export const recordOutcome = (
+  id: string,
+  outcome: { status: "unsure" | "sent" | "blocked"; reason?: string; url?: string },
+) => http.post<Application>(`/applications/${id}/form-outcomes`, outcome);
+
 /** The employer's page for the modal. The server asks their site whether it may be shown there. */
 export const useFormPage = (id: string | null) =>
   useQuery({
     queryKey: [...pipelineKeys.all, "form-page", id],
-    queryFn: ({ signal }) =>
-      http.get<FormPageInfo>(`/applications/${id}/form-page`, {
-        signal,
-        timeoutMs: 60_000,
-      }),
+    queryFn: ({ signal }) => formPage(id!, signal),
     enabled: !!id,
     gcTime: 0,
     // A new address would reload the frame and lose what's typed in it.

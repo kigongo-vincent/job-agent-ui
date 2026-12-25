@@ -6,7 +6,7 @@ import type { FieldAnswer, FormPage } from "../api/types";
  * the employer's form in the modal's frame or in a tab opened from it.
  */
 export type FormAt = { tabId: number; frameId?: number; url?: string };
-export type ExtensionEvent = { type: "ready" | "loaded" | "fill"; at?: FormAt };
+export type ExtensionEvent = { type: "ready" | "loaded" | "fill" | "person"; at?: FormAt };
 
 type Reply = {
   njia?: string;
@@ -32,6 +32,14 @@ export function onExtension(cb: (e: ExtensionEvent) => void) {
   window.addEventListener("message", listen);
   return () => window.removeEventListener("message", listen);
 }
+
+/** Playing needs version 1.1 or later. */
+export const canPlay = () => {
+  const [major = 0, minor = 0] = (document.documentElement.dataset.njiaExtension ?? "0.0")
+    .split(".")
+    .map(Number);
+  return major > 1 || (major === 1 && minor >= 1);
+};
 
 export const useExtension = () => useSyncExternalStore(onExtension, here);
 
@@ -72,3 +80,47 @@ export const readForm = (at?: FormAt) =>
 /** The IDs of fields that didn't take their answer, or null if the page moved on. */
 export const fillForm = (at: FormAt, answers: FieldAnswer[]) =>
   ask<string[] | null>({ type: "fill", at, answers }, 120_000);
+
+/** Opens a form in a window beside Njia. Null if it's a site Njia leaves alone. */
+export const showForm = (url: string) =>
+  ask<{ tabId: number } | null>({ type: "show", url }, 20_000);
+
+export const closeForm = (at: FormAt) => ask<null>({ type: "close", at }, 5_000);
+
+export const pressNext = (at: FormAt, press: string) =>
+  ask<boolean>({ type: "press", at, press }, 20_000);
+
+/** Presses send, once. It waits for the site's answer, and for the user if the site checks they're a person. */
+export const sendForm = (at: FormAt, press: string) =>
+  ask<
+    | { status: "sent" | "unsure" }
+    | { status: "blocked"; reason: string; final?: boolean }
+    | null
+  >({ type: "send", at, press }, 240_000);
+
+/** What kind of page is on screen, for deciding whether the user is needed. */
+export type Glimpse = {
+  tabId: number;
+  /** A whole page checking that a person is there. */
+  check: boolean;
+  loading: boolean;
+  pages: {
+    url: string;
+    about: string;
+    captcha: boolean;
+    password: boolean;
+    controls: number;
+    labels: string[];
+    file: boolean;
+    /** How many of the fields asked about are still empty. */
+    blank: number;
+    typing: boolean;
+  }[];
+};
+
+/** Looks at a tab, and those opened from it, without touching them. Null once they're closed. */
+export const watchForm = (at: FormAt, ids: string[] = []) =>
+  ask<Glimpse[] | null>({ type: "watch", at, ids }, 30_000);
+
+export const focusForm = (at: FormAt) =>
+  ask<true | null>({ type: "focus", at }, 5_000);

@@ -1,0 +1,369 @@
+import { useSyncExternalStore } from "react";
+import type { QueryClient } from "@tanstack/react-query";
+import { answerForm, formPage, pipelineKeys, recordOutcome } from "../api/queries";
+import type { Application, FormPage } from "../api/types";
+import {
+  closeForm,
+  fillForm,
+  focusForm,
+  onExtension,
+  pressNext,
+  readForm,
+  sendForm,
+  showForm,
+  startForm,
+  watchForm,
+  type FormAt,
+  type Glimpse,
+} from "./extension";
+import { closeSite, lockSite } from "./site-store";
+
+/**
+ * Plays the applications waiting on an employer's form, one at a time: the
+ * extension opens each form beside Njia, fills it in and, if asked to, sends it.
+ * At anything only the user can do (sign in, press Apply on an advert, pass a
+ * check, answer a personal question) it waits, and goes on once that's done.
+ */
+export type PlayResult = "sent" | "filled" | "needs_you" | "unsure";
+export type PlayItem = {
+  app: Application;
+  state: "waiting" | "working" | "paused" | PlayResult;
+  /** What it's doing, or why it stopped. */
+  note?: string;
+};
+/** What the user can tell a paused play. */
+type Choice = "continue" | "skip";
+type Play = { items: PlayItem[]; running: boolean; stopping: boolean };
+
+let play: Play = { items: [], running: false, stopping: false };
+const subs = new Set<() => void>();
+const set = (next: Partial<Play>) => {
+  play = { ...play, ...next };
+  subs.forEach((f) => f());
+};
+const update = (id: string, change: Partial<PlayItem>) =>
+  set({
+    items: play.items.map((i) => (i.app.id === id ? { ...i, ...change } : i)),
+  });
+
+export const usePlay = () =>
+  useSyncExternalStore(
+    (f) => (subs.add(f), () => subs.delete(f)),
+    () => play,
+  );
+/** Finishes the form it's on, or skips it if it's waiting for the user, then stops. */
+export const stopPlay = () => {
+  set({ stopping: true });
+  choose?.("skip");
+};
+let choose: ((c: Choice) => void) | null = null;
+export const continuePlay = () => choose?.("continue");
+export const skipPlay = () => choose?.("skip");
+export const clearPlay = () => !play.running && set({ items: [] });
+
+/** Web forms with nothing missing. Emails go out on their own way. */
+export const playable = (a: Application) =>
+  a.stage === "draft" &&
+  a.missing === 0 &&
+  (a.channel === "form" || a.channel === "ats");
+
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const wordsOf = (e: unknown) =>
+  e instanceof Error ? e.message : "That didn’t work.";
+
+class NeedsYou extends Error {}
+
+export async function startPlay(
+  apps: Application[],
+  send: boolean,
+  qc: QueryClient,
+) {
+  if (play.running || apps.length === 0) return;
+  closeSite();
+  lockSite(true);
+  set({
+    items: apps.map((app) => ({ app, state: "waiting" })),
+    running: true,
+    stopping: false,
+  });
+  const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+  window.addEventListener("beforeunload", warn);
+  const off = onExtension((e) => {
+    const now = play.items.find((i) => i.state === "working");
+    if (e.type === "person" && now)
+      update(now.app.id, {
+        note: "Their site is checking you’re a person. Pass the check in the other window.",
+      });
+  });
+  try {
+    await startForm();
+    for (const app of apps) {
+      if (play.stopping) break;
+      const note = (text: string) => update(app.id, { note: text });
+      update(app.id, { state: "working", note: "Finding their form" });
+      try {
+        update(app.id, { note: undefined, ...(await playOne(app, send, note)) });
+      } catch (e) {
+        update(app.id, { state: "needs_you", note: wordsOf(e) });
+      }
+      void qc.invalidateQueries({ queryKey: pipelineKeys.all });
+    }
+  } catch (e) {
+    set({
+      items: play.items.map((i) =>
+        i.state === "waiting"
+          ? { ...i, state: "needs_you", note: wordsOf(e) }
+          : i,
+      ),
+    });
+  } finally {
+    off();
+    window.removeEventListener("beforeunload", warn);
+    lockSite(false);
+    set({ running: false, stopping: false });
+    void qc.invalidateQueries({ queryKey: ["home"] });
+  }
+}
+
+type Found = { at: FormAt; page: FormPage };
+const MAX_STEPS = 24;
+const PATIENCE = 15 * 60_000;
+
+/**
+ * Waits for the user, with the form in front of them. `ready` says when they've
+ * done it; the Continue button does too, for what Njia can't see.
+ */
+async function waitForUser(
+  app: Application,
+  at: FormAt,
+  note: string,
+  ready: (seen: Glimpse[]) => boolean,
+  ids: string[] = [],
+) {
+  update(app.id, { state: "paused", note });
+  let choice: Choice | null = null;
+  choose = (c) => (choice = c);
+  const chosen = () => choice as Choice | null;
+  await focusForm(at).catch(() => undefined);
+  try {
+    for (const until = Date.now() + PATIENCE; Date.now() < until; ) {
+      await pause(1500);
+      if (chosen() === "skip") throw new NeedsYou(`Skipped. ${note}`);
+      if (chosen() === "continue") return;
+      const seen = await watchForm(at, ids);
+      if (!seen) throw new NeedsYou("Their form was closed before it was sent.");
+      if (ready(seen)) return;
+    }
+  } finally {
+    choose = null;
+    update(app.id, { state: "working" });
+  }
+  throw new NeedsYou(note);
+}
+
+const APPLYING =
+  /\b(appl(y|ying|ication|icant)|candidate|résumé|resume|cv|curriculum|cover letter|vacancy|position)\b/i;
+
+/** Tells an application form from a sign-in, a search box or a newsletter, as the server does. */
+function isForm(p: {
+  url: string;
+  about: string;
+  password: boolean;
+  file: boolean;
+  labels: string[];
+}) {
+  if (p.password) return false;
+  if (p.file) return true;
+  const words = `${p.url} ${p.about} ${p.labels.join(" ")}`.replace(/[/_-]/g, " ");
+  return (
+    p.labels.length >= 2 &&
+    p.labels.some((l) => /name|email/i.test(l)) &&
+    APPLYING.test(words)
+  );
+}
+const formIn = (seen: Glimpse[]) =>
+  seen.find((g) => !g.check && g.pages.some(isForm));
+
+/** The form, waiting for the user if something is in its way. */
+async function reach(app: Application, root: FormAt, advert: boolean): Promise<Found> {
+  const loaded = Date.now() + 15_000;
+  for (;;) {
+    const seen = await watchForm(root);
+    if (!seen) throw new NeedsYou("Their page was closed.");
+    const form = formIn(seen);
+    if (form) {
+      const found = await settled(form.tabId);
+      if (found) return found;
+    }
+    const signIn = seen.some((g) => g.pages.some((p) => p.password));
+    const check = seen.some((g) => g.check);
+    // Give a slow page a moment before calling for the user.
+    if (!signIn && !check && !(advert && !seen[0]?.loading) && Date.now() < loaded) {
+      await pause(1000);
+      continue;
+    }
+    await waitForUser(
+      app,
+      { tabId: seen[0]?.tabId ?? root.tabId },
+      signIn
+        ? "Sign in on their page and open the form. Njia goes on from there."
+        : check
+          ? "Pass their security check. Njia goes on from there."
+          : advert
+            ? "Press Apply on their page, and sign in if they ask. Njia goes on when the form opens."
+            : "Open the application form on their page. Njia goes on from there.",
+      // The kind of obstacle may change: a check, then an advert, then a sign-in.
+      (now) =>
+        !!formIn(now) ||
+        now.some((g) => g.pages.some((p) => p.password)) !== signIn ||
+        now.some((g) => g.check) !== check,
+    );
+  }
+}
+
+const fix = (problem: string) =>
+  `${problem.replace(/[.\s]+$/, "")}. Fix it, then press Continue.`;
+const list = (labels: string[]) =>
+  `${labels.slice(0, 3).join(", ")}${labels.length > 3 ? ` and ${labels.length - 3} more` : ""}`;
+
+async function playOne(
+  app: Application,
+  send: boolean,
+  note: (text: string) => void,
+): Promise<{ state: PlayResult; note?: string }> {
+  const info = await formPage(app.id);
+  if (info.maybeSent)
+    return {
+      state: "unsure",
+      note: "This may have been sent before. Check with them first.",
+    };
+  if (!info.fillable)
+    throw new NeedsYou("Their site only takes applications in person.");
+
+  note("Opening their form");
+  const root = await showForm(info.url);
+  if (!root) throw new NeedsYou("Their form didn’t open.");
+  let found = await reach(app, root, info.advert);
+  // Fields already dealt with. Asking about them again could cost AI for nothing.
+  const asked = new Set<string>();
+  const key = (f: Found, id: string, label: string) =>
+    `${f.at.tabId} ${f.page.url} ${id} ${label}`;
+
+  for (let n = 0; n < MAX_STEPS; n++) {
+    const { at, page }: Found = found;
+    const fresh = page.fields.filter((f) => !f.value && !asked.has(key(found, f.id, f.label)));
+    if (fresh.length > 0) {
+      fresh.forEach((f) => asked.add(key(found, f.id, f.label)));
+      note("Writing your answers");
+      const { answers } = await answerForm(app.id, page);
+      note("Filling it in");
+      const failed = await fillForm(at, answers);
+      if (failed) {
+        const filled = new Set(answers.map((a) => a.id).filter((id) => !failed.includes(id)));
+        const yours = page.fields.filter((f) => f.required && !f.value && !filled.has(f.id));
+        if (yours.length > 0)
+          await waitForUser(
+            app,
+            at,
+            `Only you can answer: ${list(yours.map((f) => f.label))}`,
+            (seen) => {
+              const pages = seen.find((g) => g.tabId === at.tabId)?.pages ?? [];
+              return pages.length > 0 && pages.every((p) => p.blank === 0 && !p.typing);
+            },
+            yours.map((f) => f.id),
+          );
+      }
+      // An answer can bring up more questions, and some buttons only show then.
+      found = await again(app, root, at);
+      continue;
+    }
+
+    if (page.captcha) {
+      await waitForUser(
+        app,
+        at,
+        "It’s filled in. Pass their check that you’re a person, then press Continue.",
+        () => false,
+      );
+    }
+    if (page.problems?.length) {
+      await waitForUser(
+        app,
+        at,
+        fix(`Their form says: ${page.problems.slice(0, 2).join("; ")}`),
+        () => false,
+      );
+      found = await again(app, root, at);
+      if (found.page.problems?.length)
+        throw new NeedsYou(`Their form says: ${found.page.problems[0]}`);
+      continue;
+    }
+    if (page.next) {
+      note("Going to the next page");
+      await pressNext(at, page.next);
+      const next = await changed(at.tabId, found);
+      if (!next)
+        await waitForUser(
+          app,
+          at,
+          "Their form didn’t move on. Go to its next page, then press Continue.",
+          () => false,
+        );
+      found = next ?? (await reach(app, root, false));
+      continue;
+    }
+    if (!page.submit)
+      throw new NeedsYou("It’s filled in, but Njia can’t find their send button.");
+    if (!send) return { state: "filled", note: "Check it in its tab, then send it." };
+
+    note("Sending it");
+    // Recorded first: whatever happens next, it's never sent twice.
+    await recordOutcome(app.id, { status: "unsure", url: at.url });
+    const result = await sendForm(at, page.submit).catch(() => null);
+    if (result?.status === "sent") {
+      await recordOutcome(app.id, { status: "sent" });
+      await closeForm(at).catch(() => undefined);
+      return { state: "sent" };
+    }
+    if (result?.status !== "blocked")
+      return {
+        state: "unsure",
+        note: "Their site didn’t confirm it. Check its tab before you apply again.",
+      };
+    // Their site turned it back, so nothing went. The user puts it right, then it's tried again.
+    await recordOutcome(app.id, { status: "blocked", reason: result.reason });
+    if (result.final) throw new NeedsYou(result.reason);
+    await waitForUser(app, at, fix(result.reason), () => false);
+    asked.clear();
+    found = await reach(app, root, false);
+  }
+  throw new NeedsYou("Their form goes on longer than expected.");
+}
+
+/** Reads the form again, finding it anew if the page has moved on. */
+const again = async (app: Application, root: FormAt, at: FormAt) =>
+  (await readForm({ tabId: at.tabId })) ?? (await reach(app, root, false));
+
+const shape = (f: Found | null) =>
+  f && `${f.page.url} ${f.page.fields.map((x) => x.id).join()}`;
+
+/** The form once it has stopped changing. Many sites draw it a moment after the page loads. */
+async function settled(tabId: number): Promise<Found | null> {
+  let last: Found | null = null;
+  for (let n = 0; n < 12; n++) {
+    const now = await readForm({ tabId });
+    if (now && shape(now) === shape(last)) return now;
+    last = now;
+    await pause(1000);
+  }
+  return last;
+}
+
+/** The next page, or null if it stayed on the same one. */
+async function changed(tabId: number, before: Found): Promise<Found | null> {
+  for (let n = 0; n < 4; n++) {
+    const now = await settled(tabId);
+    if (now && shape(now) !== shape(before)) return now;
+  }
+  return null;
+}

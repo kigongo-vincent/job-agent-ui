@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Njia",
-  "version": "1.0.1",
-  "description": "Fills in job application forms you open from Njia. You check them and send them.",
+  "version": "1.1.0",
+  "description": "Fills in job application forms you open from Njia. You send them, or press Play in Njia to have them sent.",
   "minimum_chrome_version": "111",
   "icons": { "128": "icon.png" },
   "action": { "default_title": "Fill in this form with Njia", "default_icon": "icon.png" },
