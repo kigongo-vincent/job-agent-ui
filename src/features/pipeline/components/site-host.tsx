@@ -188,12 +188,14 @@ function NotFramed({
       <div className="max-w-sm space-y-4 text-center">
         <p className="font-semibold text-fg">
           {page.advert
-            ? "Their advert says how to apply"
+            ? `${hostOf(page.url)} only has the advert`
             : `${hostOf(page.url)} only opens in its own tab`}
         </p>
         <p className="text-sm text-fg-muted">
           {page.advert
-            ? "Open it, follow what it says, and copy your answers from here."
+            ? on
+              ? "Open it and press Apply there. Njia fills in the form that opens."
+              : "Open it, follow what it says, and copy your answers from here."
             : on
             ? "Press Fill this page. Njia opens it in a new tab and fills it in."
             : "Open it, then copy your answers from here, or press Fill this page."}

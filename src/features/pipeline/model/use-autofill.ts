@@ -52,7 +52,7 @@ export function useAutofill(id: string, allowed: boolean) {
             ? settle()
             : show({
                 step: "stopped",
-                reason: "No form on this page yet. Open it, then try again.",
+                reason: "No form here yet. If you see an Apply button on their page, press it first.",
               });
         const key = `${found.at.tabId} ${found.page.url.split("#")[0]}`;
         if (byItself && done.current.has(key)) return settle();
