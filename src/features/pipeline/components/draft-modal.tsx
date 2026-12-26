@@ -9,10 +9,10 @@ import {
   Paperclip,
   PencilSimple,
   Question,
-  Sparkle,
+  CircleNotch,
   WarningCircle,
 } from "@phosphor-icons/react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AgentLine } from "@/features/agent";
 import { useSession } from "@/features/auth";
 import {
@@ -41,7 +41,7 @@ import {
   Textarea,
 } from "@/shared/ui";
 import {
-  useAutoAnswer,
+  useSuggestions,
   useDraft,
   useFillForm,
   useMoveApplication,
@@ -144,36 +144,6 @@ function Body({
   const move = useMoveApplication();
   const fill = useFillForm();
   const { form } = draft;
-  const auto = useAutoAnswer(app.id);
-  /** What Auto filled in, until the user changes it. */
-  const [suggested, setSuggested] = useState<Record<string, string>>({});
-  const [guessed, setGuessed] = useState<string[]>([]);
-  const onAuto = (ids: string[]) =>
-    auto.mutate(ids, {
-      onSuccess: ({ answers: found, guesses, message: extra }) => {
-        if (extra) setMessage((now) => addTo(now, extra));
-        setGuessed((now) => [...now, ...guesses]);
-        // Anything typed meanwhile stays.
-        setAnswers((now) => ({
-          ...now,
-          ...Object.fromEntries(
-            Object.entries(found).filter(([id]) => ids.length === 1 || !now[id]?.trim()),
-          ),
-        }));
-        setSuggested((now) => ({ ...now, ...found }));
-        const left = ids.filter((id) => !found[id]).length;
-        if (left > 0)
-          toast(
-            ids.length === 1
-              ? "This one needs you"
-              : `${left} still ${left === 1 ? "needs" : "need"} you`,
-            {
-              body: "Njia can’t write things like ID numbers, links or referees for you.",
-            },
-          );
-      },
-      onError: (e) => toast.error("Couldn’t answer", { body: e.message }),
-    });
   // Njia can do this one: it reads the form first, so you see the answers before anything goes.
   const canFill = !!draft.canFill && !formMaybeSent(form);
   const [answers, setAnswers] = useState<Record<string, string>>(() =>
@@ -183,6 +153,41 @@ function Body({
     Object.fromEntries(draft.documents.map((d) => [d.id, d.docId])),
   );
   const [message, setMessage] = useState(draft.message ?? "");
+  const suggest = useSuggestions(app.id);
+  /** What Njia filled in, until the user changes it. */
+  const [suggested, setSuggested] = useState<Record<string, string>>({});
+  const [guessed, setGuessed] = useState<string[]>([]);
+  const [writing, setWriting] = useState<"busy" | "done" | { failed: string }>(
+    draft.questions.some((q) => !q.answer.trim()) ? "busy" : "done",
+  );
+  const write = (ids: string[]) =>
+    suggest(ids).then(
+      ({ answers: found, guesses, message: extra }) => {
+        if (extra) setMessage((now) => addTo(now, extra));
+        setGuessed(guesses);
+        // Anything typed meanwhile stays.
+        setAnswers((now) => ({
+          ...now,
+          ...Object.fromEntries(
+            Object.entries(found).filter(([id]) => !now[id]?.trim()),
+          ),
+        }));
+        setSuggested(found);
+        setWriting("done");
+      },
+      (e: unknown) =>
+        setWriting({
+          failed: e instanceof Error ? e.message : "That didn’t work.",
+        }),
+    );
+  // Like the cover letter, the answers are there to check when it opens.
+  const began = useRef(false);
+  useEffect(() => {
+    if (began.current) return;
+    began.current = true;
+    const ids = draft.questions.filter((q) => !q.answer.trim()).map((q) => q.id);
+    if (ids.length > 0) void write(ids);
+  });
   // One-off uploads aren't in the library list, so remember their names here.
   const [oneOff, setOneOff] = useState<Record<string, DocumentFile>>(() =>
     draft.coverLetter
@@ -432,26 +437,29 @@ function Body({
           title="Questions"
           sub={
             byEmail
-              ? "Press Auto and Njia writes them for you to check."
+              ? "Njia writes them. Check them before it goes."
               : draft.questions.some((q) => q.by === "ai")
                 ? "Answer what’s missing, and check what AI wrote."
                 : "From their form. Your answers are kept for next time."
           }
         >
-          {blank.length > 1 && (
+          {writing === "busy" && (
+            <p role="status" className="flex items-center gap-2 text-sm text-fg-muted">
+              <CircleNotch className="size-4 animate-spin" /> Writing your answers…
+            </p>
+          )}
+          {typeof writing === "object" && blank.length > 0 && (
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm text-fg-muted">
-                Let Njia answer all {blank.length}, then check them.
-              </p>
+              <p className="min-w-0 text-sm break-words text-warning-fg">{writing.failed}</p>
               <Button
                 size="sm"
                 variant="secondary"
-                leading={<Sparkle />}
-                loading={auto.isPending && auto.variables.length > 1}
-                disabled={auto.isPending}
-                onClick={() => onAuto(blank.map((q) => q.id))}
+                onClick={() => {
+                  setWriting("busy");
+                  void write(blank.map((q) => q.id));
+                }}
               >
-                Auto all
+                Try again
               </Button>
             </div>
           )}
@@ -475,9 +483,9 @@ function Body({
                 {!!suggested[q.id] && answers[q.id] === suggested[q.id] && (
                   <Badge className="mb-2">
                     {q.id.startsWith("ask-")
-                      ? "Settled by Auto. Check your message below."
+                      ? "Settled for you. Check your message below."
                       : guessed.includes(q.id)
-                        ? "Auto’s suggestion. Check it’s right for you."
+                        ? "Njia’s suggestion. Check it’s right for you."
                         : "From your profile and earlier answers. Check it."}
                   </Badge>
                 )}
@@ -536,25 +544,6 @@ function Body({
                     />
                   )}
                 </Field>
-                {!answers[q.id]?.trim() && (
-                  <div className="mt-2 flex justify-end">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      leading={<Sparkle />}
-                      aria-label={`Auto: ${q.label}`}
-                      loading={
-                        auto.isPending &&
-                        auto.variables.length === 1 &&
-                        auto.variables[0] === q.id
-                      }
-                      disabled={auto.isPending}
-                      onClick={() => onAuto([q.id])}
-                    >
-                      Auto
-                    </Button>
-                  </div>
-                )}
               </div>
             );
           })}

@@ -19,6 +19,7 @@ import {
   type Glimpse,
 } from "./extension";
 import { closeSite, lockSite } from "./site-store";
+import { draftRest } from "./draft-rest";
 
 /**
  * Plays the applications waiting on an employer's form, one at a time: the
@@ -36,11 +37,9 @@ export type PlayItem = {
   emailed?: boolean;
   /** While paused, what the button that goes on says. */
   go?: string;
-  /** While paused, Njia can draft what's missing for the user to check. */
-  canAuto?: boolean;
 };
 /** What the user can tell a paused play. */
-type Choice = "continue" | "skip" | "auto";
+type Choice = "continue" | "skip";
 type Play = {
   items: PlayItem[];
   running: boolean;
@@ -79,7 +78,6 @@ function tellPage(id: string) {
       (item.state === "sent" ? "Sent. You can close this tab." : "Working on it"),
     step: play.items.length > 1 ? `${n + 1} of ${play.items.length}` : undefined,
     go: paused ? (item.go ?? "Continue") : undefined,
-    auto: paused && item.canAuto,
   });
 }
 
@@ -97,8 +95,6 @@ let choose: ((c: Choice) => void) | null = null;
 export const hidePlay = (hidden: boolean) => set({ hidden });
 export const continuePlay = () => choose?.("continue");
 export const skipPlay = () => choose?.("skip");
-/** Drafts the answers it stopped for. The user checks them, then continues. */
-export const autoPlay = () => choose?.("auto");
 export const clearPlay = () => !play.running && set({ items: [] });
 
 /** Web forms with nothing missing. Emails go out on their own way. */
@@ -185,9 +181,8 @@ async function waitForUser(
   ready: (seen: Glimpse[]) => boolean,
   ids: string[] = [],
   go?: string,
-  auto?: () => Promise<string>,
 ) {
-  update(app.id, { state: "paused", note, go, canAuto: !!auto });
+  update(app.id, { state: "paused", note, go });
   set({ hidden: false });
   let choice: Choice | null = null;
   choose = (c) => (choice = c);
@@ -198,22 +193,13 @@ async function waitForUser(
       await pause(1500);
       if (chosen() === "skip") throw new NeedsYou(`Skipped. ${note}`);
       if (chosen() === "continue") return;
-      if (chosen() === "auto" && auto) {
-        choice = null;
-        update(app.id, { note: "Writing your answers", canAuto: false });
-        const said = await auto().catch((e: unknown) => wordsOf(e));
-        update(app.id, { note: said });
-        // What Njia wrote only counts once the user has said so.
-        ready = () => false;
-        continue;
-      }
       const seen = await watchForm(at, ids);
       if (!seen) throw new NeedsYou("Their form was closed before it was sent.");
       if (ready(seen)) return;
     }
   } finally {
     choose = null;
-    update(app.id, { state: "working", canAuto: false });
+    update(app.id, { state: "working" });
   }
   throw new NeedsYou(note);
 }
@@ -351,6 +337,8 @@ async function playOne(
   };
   // Fields already dealt with. Asking about them again could cost AI for nothing.
   const asked = new Set<string>();
+  // What the profile didn't settle, so Njia suggested it.
+  const wrote: string[] = [];
   const key = (f: Found, id: string, label: string) =>
     `${f.at.tabId} ${f.page.url} ${id} ${label}`;
 
@@ -365,19 +353,37 @@ async function playOne(
       const failed = await fillForm(at, answers);
       if (failed) {
         const filled = new Set(answers.map((a) => a.id).filter((id) => !failed.includes(id)));
+        note("Writing the rest");
+        let trouble = "";
+        const drafted = await draftRest(app.id, at, filled).catch((e: unknown) => {
+          trouble = `${wordsOf(e)} `;
+          return [];
+        });
+        wrote.push(...drafted.map((f) => f.label));
+        drafted.forEach((f) => {
+          filled.add(f.id);
+          asked.add(key(found, f.id, f.label));
+        });
         const yours = page.fields.filter((f) => f.required && !f.value && !filled.has(f.id));
-        if (yours.length > 0)
+        // Suggestions never go out before the user has seen them.
+        const check = send && drafted.length > 0;
+        if (yours.length > 0 || check)
           await waitForUser(
             app,
             at,
-            `Only you can answer: ${list(yours.map((f) => f.label))}`,
+            [
+              check && `Njia suggested: ${list(drafted.map((f) => f.label))}. Check ${drafted.length === 1 ? "it" : "them"} on the form.`,
+              yours.length > 0 && `${trouble}Only you can answer: ${list(yours.map((f) => f.label))}.`,
+              check && "Then press Continue.",
+            ]
+              .filter(Boolean)
+              .join(" "),
             (seen) => {
+              if (check) return false;
               const pages = seen.find((g) => g.tabId === at.tabId)?.pages ?? [];
               return pages.length > 0 && pages.every((p) => p.blank === 0 && !p.typing);
             },
             yours.map((f) => f.id),
-            undefined,
-            () => draftFor(app.id, at, yours.map((f) => f.id)),
           );
       }
       // An answer can bring up more questions, and some buttons only show then.
@@ -422,8 +428,9 @@ async function playOne(
     if (!page.submit)
       throw new NeedsYou("It’s filled in, but Njia can’t find their send button.");
     if (!send) {
-      if (!framed) return { state: "filled", note: "Check it in its tab, then send it." };
-      if (!(await userSent(at, "It’s filled in. Check it and press send on their form.")))
+      const first = wrote.length > 0 ? ` Njia suggested ${list(wrote)}, so check ${wrote.length === 1 ? "that" : "those"} first.` : "";
+      if (!framed) return { state: "filled", note: `Check it in its tab, then send it.${first}` };
+      if (!(await userSent(at, `It’s filled in. Check it and press send on their form.${first}`)))
         return { state: "needs_you", note: "Filled in, but not sent." };
       await recordOutcome(app.id, { status: "unsure", url: at.url });
       await recordOutcome(app.id, { status: "sent" });
@@ -462,24 +469,6 @@ async function playOne(
     found = await reach(app, root, false);
   }
   throw new NeedsYou("Their form goes on longer than expected.");
-}
-
-/** Drafts the answers that were left with the user, into the form, and says which to check. */
-async function draftFor(id: string, at: FormAt, ids: string[]) {
-  const now = await readForm({ tabId: at.tabId });
-  const fields = now?.page.fields.filter((f) => ids.includes(f.id) && !f.value) ?? [];
-  if (!now || fields.length === 0) return "It’s all filled in. Check it, then press Continue.";
-  const { answers } = await answerForm(id, { ...now.page, fields }, true);
-  const failed = (await fillForm(now.at, answers)) ?? answers.map((a) => a.id);
-  const done = fields.filter((f) => answers.some((a) => a.id === f.id) && !failed.includes(f.id));
-  const left = fields.filter((f) => !done.includes(f));
-  return [
-    done.length > 0 && `Njia wrote: ${list(done.map((f) => f.label))}. Check ${done.length === 1 ? "it" : "them"} on the form.`,
-    left.length > 0 && `Still yours: ${list(left.map((f) => f.label))}.`,
-    "Then press Continue.",
-  ]
-    .filter(Boolean)
-    .join(" ");
 }
 
 /** Reads the form again, finding it anew if the page has moved on. */

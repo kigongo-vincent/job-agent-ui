@@ -5,7 +5,6 @@ import {
   CopySimple,
   DownloadSimple,
   MagicWand,
-  Sparkle,
   WarningCircle,
   X,
 } from "@phosphor-icons/react";
@@ -19,7 +18,7 @@ import { Button, CompanyLogo, Segmented, Skeleton } from "@/shared/ui";
 import { pipelineKeys, recordOutcome, useFormPage, useSendDraft } from "../api/queries";
 import type { Application, FormPageInfo } from "../api/types";
 import { closeSite, useSiteHost } from "../model/site-store";
-import { canDraft, useAutofill, type FillState } from "../model/use-autofill";
+import { useAutofill, type FillState } from "../model/use-autofill";
 import { ExtensionNotice, ExtensionSetup } from "./extension-setup";
 import { FORM_SANDBOX, PlayFrame } from "./play-frame";
 
@@ -45,7 +44,7 @@ const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 /** Their form beside your answers when their site allows it, or else a small window that opens it in a tab. */
 function Site({ app }: { app: Application }) {
   const { data, error, isPending } = useFormPage(app.id);
-  const { on, state, fill, auto, loaded } = useAutofill(app.id, !!data?.fillable);
+  const { on, state, fill, loaded } = useAutofill(app.id, !!data?.fillable);
   const [tab, setTab] = useState<"form" | "answers">("form");
   const [opened, setOpened] = useState(false);
   const [setup, setSetup] = useState(false);
@@ -165,7 +164,7 @@ function Site({ app }: { app: Application }) {
             <div
               className={cn("px-4 pb-3 lg:hidden", tab !== "form" && "hidden")}
             >
-              <Progress state={state} onAuto={auto} />
+              <Progress state={state} />
             </div>
           )}
           <div className="flex min-h-0 flex-1 lg:gap-2 lg:px-2">
@@ -192,7 +191,7 @@ function Site({ app }: { app: Application }) {
                 tab !== "answers" && "max-lg:hidden",
               )}
             >
-              {on && <Progress state={state} onAuto={auto} />}
+              {on && <Progress state={state} />}
               <Answers page={data} />
             </aside>
           </div>
@@ -205,7 +204,7 @@ function Site({ app }: { app: Application }) {
             onOpen={() => setOpened(true)}
             onFill={onFill}
           />
-          {on && <Progress state={state} onAuto={auto} />}
+          {on && <Progress state={state} />}
           <Answers page={data} wide />
         </div>
       )}
@@ -333,7 +332,7 @@ const BUSY = {
 const isBusy = (s: FillState): s is { step: keyof typeof BUSY } =>
   s.step in BUSY;
 
-function Progress({ state, onAuto }: { state: FillState; onAuto: () => void }) {
+function Progress({ state }: { state: FillState }) {
   if (state.step === "idle") return null;
   if (isBusy(state))
     return (
@@ -366,22 +365,12 @@ function Progress({ state, onAuto }: { state: FillState; onAuto: () => void }) {
         {state.filled === 1 ? "1 answer" : `${state.filled} answers`} filled in.
         Check them before you send.
       </p>
-      {!!state.wrote?.length && (
+      {state.wrote.length > 0 && (
         <p className="break-words text-fg-muted">
-          Written by Auto, so check these first: {state.wrote.join(", ")}
+          Your profile doesn’t say, so Njia suggested these. Check them first: {state.wrote.join(", ")}
         </p>
       )}
       {state.problem && <p className="text-warning-fg">{state.problem}</p>}
-      {canDraft(state) && (
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-fg-muted">
-            Njia can draft what’s empty, for you to check.
-          </p>
-          <Button size="sm" variant="secondary" leading={<Sparkle />} onClick={onAuto}>
-            Auto
-          </Button>
-        </div>
-      )}
       {state.left.length > 0 && (
         <>
           <p className="text-fg-muted">Still empty:</p>

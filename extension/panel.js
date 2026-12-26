@@ -18,9 +18,6 @@ globalThis.njiaPanel ??= (() => {
     .do { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px }
     .do button { all: unset; cursor: pointer; padding: 7px 12px; border-radius: 8px; font-weight: 600; font-size: 13px }
     .do .skip:hover { background: #2b2f36 }
-    .do .auto { background: #2b2f36 }
-    .do .auto:hover { background: #3a3f48 }
-    .do .auto:only-child { background: #e5b84f; color: #1b1e23 }
     .do .go { background: #e5b84f; color: #1b1e23 }
     .do button:focus-visible { outline: 2px solid #fff }
     @keyframes turn { to { transform: rotate(1turn) } }
@@ -40,8 +37,8 @@ globalThis.njiaPanel ??= (() => {
   let last = ''
   let hidden = ''
 
-  return ({ state, text, step, go, auto }) => {
-    const said = JSON.stringify([state, text, step, go, auto])
+  return ({ state, text, step, go }) => {
+    const said = JSON.stringify([state, text, step, go])
     if (said === last && host.isConnected) return
     last = said
     // Hidden stays hidden until the user is needed.
@@ -54,13 +51,10 @@ globalThis.njiaPanel ??= (() => {
     const now = make('div', 'now')
     now.append(make('span', 'dot'), make('span', '', text))
     box.append(top, now)
-    const waiting = state === 'paused' && go
-    if (waiting || auto) {
+    if (state === 'paused' && go) {
       const row = make('div', 'do')
       const say = (choice) => () => chrome.runtime.sendMessage({ type: 'choice', choice }).catch(() => {})
-      if (waiting) row.append(button('skip', 'Skip this one', say('skip')))
-      if (auto) row.append(button('auto', 'Auto', say('auto')))
-      if (waiting) row.append(button('go', go, say('continue')))
+      row.append(button('skip', 'Skip this one', say('skip')), button('go', go, say('continue')))
       box.append(row)
     }
     root.replaceChildren(box)

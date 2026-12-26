@@ -7,7 +7,7 @@ import type { FieldAnswer, FormPage } from "../api/types";
  * the employer's form in the modal's frame or in a tab opened from it.
  */
 export type FormAt = { tabId: number; frameId?: number; url?: string };
-export type ExtensionEvent = { type: "ready" | "loaded" | "fill" | "person" | "choice"; at?: FormAt; choice?: "continue" | "skip" | "auto" };
+export type ExtensionEvent = { type: "ready" | "loaded" | "fill" | "person" | "choice"; at?: FormAt; choice?: "continue" | "skip" };
 
 type Reply = {
   njia?: string;
@@ -146,7 +146,6 @@ export type PanelStatus = {
   /** The button that goes on, when Njia is waiting. */
   go?: string;
   /** Offers to draft what's still empty. */
-  auto?: boolean;
 };
 /** Shows it on a tab and those opened from it. Nothing depends on it, so a failure is ignored. */
 export const tellForm = (at: FormAt, status: PanelStatus) =>

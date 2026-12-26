@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { answerForm } from "../api/queries";
-import type { FormPage } from "../api/types";
+import { draftRest } from "./draft-rest";
 import {
   fillForm,
   onExtension,
@@ -19,23 +19,11 @@ export type FillState =
       filled: number;
       /** Required, and still empty. */
       left: string[];
-      /** How many optional ones are empty too. */
-      optional: number;
-      /** What Auto drafted, for the user to check. */
-      wrote?: string[];
-      /** Auto has had its go. */
-      tried?: boolean;
+      /** What the profile didn't settle, so Njia drafted it for the user to check. */
+      wrote: string[];
       problem?: string;
     }
   | { step: "stopped"; reason: string };
-
-type Field = FormPage["fields"][number];
-/** Auto can't choose a file, and never ticks a box that may be left alone. */
-const draftable = (f: Field) =>
-  !f.value && f.kind !== "file" && (f.required || f.kind !== "tick");
-
-export const canDraft = (s: FillState) =>
-  s.step === "done" && !s.tried && s.left.length + s.optional > 0;
 
 const brief = (label: string) =>
   label.length > 50 ? `${label.slice(0, 48).trimEnd()}…` : label;
@@ -48,15 +36,12 @@ function panelOf(s: FillState): PanelStatus {
   if (s.step === "done")
     return {
       state: "done",
-      auto: canDraft(s),
       text: [
         s.problem,
         `${s.filled === 1 ? "1 answer" : `${s.filled} answers`} filled in.`,
-        s.wrote?.length && `Auto wrote ${named(s.wrote)}, so check ${s.wrote.length === 1 ? "that" : "those"} first.`,
+        s.wrote.length > 0 && `Njia wrote ${named(s.wrote)}, so check ${s.wrote.length === 1 ? "that" : "those"} first.`,
         s.left.length > 0 && `Still empty: ${named(s.left)}.`,
-        canDraft(s)
-          ? "Press Auto and Njia drafts what’s empty for you to check."
-          : "Check it all, then send it.",
+        "Check it all, then send it.",
       ]
         .filter(Boolean)
         .join(" "),
@@ -85,7 +70,6 @@ export function useAutofill(id: string, allowed: boolean) {
   const alive = useRef(true);
   const latest = useRef(0);
   const done = useRef(new Set<string>());
-  const where = useRef<FormAt | undefined>(undefined);
 
   const run = useCallback(
     async (byItself: boolean, from?: FormAt) => {
@@ -112,7 +96,6 @@ export function useAutofill(id: string, allowed: boolean) {
         }
         if (overtaken()) return;
         tab = found?.at ?? tab;
-        where.current = tab;
         if (!found && byItself && tab)
           tellForm(tab, {
             state: "done",
@@ -140,14 +123,22 @@ export function useAutofill(id: string, allowed: boolean) {
             step: "stopped",
             reason: "The page changed. Try again.",
           });
-        const missed = found.page.fields.filter((f) => failed.includes(f.id));
+        const filled = new Set(answers.map((a) => a.id).filter((a) => !failed.includes(a)));
+        show({ step: "answering" });
+        let problem: string | undefined;
+        const wrote = await draftRest(id, found.at, filled).catch((e: unknown) => {
+          problem = e instanceof Error ? e.message : "That didn’t work.";
+          return [];
+        });
+        const drafted = new Set(wrote.map((f) => f.id));
+        const missed = found.page.fields.filter((f) => f.required && failed.includes(f.id));
+        const settled = new Set(wrote.map((f) => f.label));
         show({
           step: "done",
-          filled: answers.length - failed.length,
-          left: [...left, ...missed.filter((f) => f.required).map((f) => f.label)],
-          optional: found.page.fields.filter(
-            (f) => !f.required && draftable(f) && (failed.includes(f.id) || !answers.some((a) => a.id === f.id)),
-          ).length,
+          filled: filled.size + drafted.size,
+          left: [...new Set([...left, ...missed.map((f) => f.label)])].filter((l) => !settled.has(l)),
+          wrote: wrote.map((f) => f.label),
+          problem,
         });
       } catch (e) {
         if (overtaken()) return;
@@ -162,50 +153,6 @@ export function useAutofill(id: string, allowed: boolean) {
     [id],
   );
 
-  /** Drafts the answers that were left with the user, who checks them on the form. */
-  const auto = useCallback(async () => {
-    if (running.current || state.step !== "done") return;
-    const before = state;
-    running.current = true;
-    let tab = where.current;
-    const show = (s: FillState) => {
-      if (!alive.current) return;
-      setState(s);
-      if (tab) tellForm(tab, panelOf(s));
-    };
-    try {
-      show({ step: "answering" });
-      const found = await readForm(tab && { tabId: tab.tabId });
-      if (!found) return show({ ...before, problem: "The page changed. Try again." });
-      tab = found.at;
-      const fields = found.page.fields.filter(draftable);
-      const { answers } = await answerForm(id, { ...found.page, fields }, true);
-      show({ step: "filling" });
-      const failed = (await fillForm(found.at, answers)) ?? answers.map((a) => a.id);
-      const wrote = fields
-        .filter((f) => answers.some((a) => a.id === f.id) && !failed.includes(f.id))
-        .map((f) => f.label);
-      show({
-        step: "done",
-        filled: before.filled + wrote.length,
-        // The user may have typed some meanwhile; a file is still theirs to add.
-        left: found.page.fields
-          .filter((f) => f.required && !f.value && !wrote.includes(f.label) && before.left.includes(f.label))
-          .map((f) => f.label),
-        optional: 0,
-        wrote,
-        tried: true,
-      });
-    } catch (e) {
-      show({ ...before, problem: e instanceof Error ? e.message : "That didn’t work." });
-    } finally {
-      running.current = false;
-    }
-  }, [id, state]);
-  // The panel on their page has the same button.
-  const onAuto = useRef(auto);
-  useEffect(() => void (onAuto.current = auto), [auto]);
-
   useEffect(() => {
     alive.current = true;
     return () => void (alive.current = false);
@@ -217,7 +164,6 @@ export function useAutofill(id: string, allowed: boolean) {
     // Tabs opened from here report when they've loaded; the frame's own onLoad calls `loaded`.
     return onExtension((e) => {
       if (e.at && (e.type === "loaded" || e.type === "fill")) void run(e.type === "loaded", e.at);
-      if (e.type === "choice" && e.choice === "auto") void onAuto.current();
     });
   }, [on, run]);
 
@@ -225,7 +171,6 @@ export function useAutofill(id: string, allowed: boolean) {
     on,
     state,
     fill: () => void run(false),
-    auto: () => void auto(),
     loaded: () => void (on && run(true)),
   };
 }

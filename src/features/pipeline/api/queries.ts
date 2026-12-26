@@ -257,19 +257,27 @@ export const useFormPage = (id: string | null) =>
     staleTime: Infinity,
   });
 
-/** Drafts answers to a draft's questions, for the user to check. Nothing is saved until the draft is. */
-export const useAutoAnswer = (id: string) =>
-  useMutation({
-    mutationFn: (questions: string[]) =>
-      http.post<{ answers: Record<string, string>; guesses: string[]; message: string }>(
-        `/applications/${id}/auto-answers`,
-        { questions },
-        { timeoutMs: 100_000 },
-      ),
-  });
+/** Drafts answers to a draft's questions, for the user to check. Nothing is saved until the draft is.
+ * Opening the same draft again doesn't ask the AI again. */
+export const useSuggestions = (id: string) => {
+  const qc = useQueryClient();
+  return (questions: string[]) =>
+    qc.fetchQuery({
+      queryKey: ["suggestions", id, questions],
+      queryFn: () =>
+        http.post<{ answers: Record<string, string>; guesses: string[]; message: string }>(
+          `/applications/${id}/auto-answers`,
+          { questions },
+          { timeoutMs: 100_000 },
+        ),
+      staleTime: 60 * 60_000,
+      gcTime: 60 * 60_000,
+      retry: false,
+    });
+};
 
 /** Answers for a page of their form. The linked AI may be asked, so it can take a while.
- * With auto it drafts those that were left with the user, who must check them. */
+ * With auto it drafts what the profile doesn't settle. The user must check those. */
 export const answerForm = (id: string, page: FormPage, auto = false) =>
   http.post<{ answers: FieldAnswer[]; left: string[] }>(
     `/applications/${id}/form-answers`,
