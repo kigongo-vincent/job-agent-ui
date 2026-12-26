@@ -285,6 +285,13 @@ export const answerForm = (id: string, page: FormPage, auto = false) =>
     { timeoutMs: 100_000 },
   );
 
+/** The user sent the form themselves and their site confirmed it, so what Njia still had open no longer matters. */
+export async function markApplied(id: string) {
+  // The API takes "sent" only after "unsure", which it may already have.
+  await recordOutcome(id, { status: "unsure" }).catch(() => undefined);
+  return recordOutcome(id, { status: "sent" });
+}
+
 /** Save and send. The API checks every required answer and document is there (422 otherwise). */
 export function useSendDraft() {
   const qc = useQueryClient();

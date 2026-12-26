@@ -15,9 +15,12 @@ import { env } from "@/config/env";
 import { cn } from "@/shared/lib/cn";
 import { toast } from "@/shared/lib/toast";
 import { Button, CompanyLogo, Segmented, Skeleton } from "@/shared/ui";
-import { pipelineKeys, recordOutcome, useFormPage, useSendDraft } from "../api/queries";
+import { markApplied, pipelineKeys, recordOutcome, useFormPage, useSendDraft } from "../api/queries";
 import type { Application, FormPageInfo } from "../api/types";
-import { closeSite, useSiteHost } from "../model/site-store";
+import { onExtension, seesSent } from "../model/extension";
+import { sentByUser } from "../model/play";
+import { forgetForm, formOn } from "../model/sent";
+import { closeSite, closeSiteOf, useSiteHost } from "../model/site-store";
 import { useAutofill, type FillState } from "../model/use-autofill";
 import { ExtensionNotice, ExtensionSetup } from "./extension-setup";
 import { FORM_SANDBOX, PlayFrame } from "./play-frame";
@@ -25,6 +28,7 @@ import { FORM_SANDBOX, PlayFrame } from "./play-frame";
 /** Mount once (the app shell). Anything can then call openSite(app). */
 export function SiteHost() {
   const { app, open } = useSiteHost();
+  useSentForms();
   return (
     <>
       <PlayFrame />
@@ -36,6 +40,33 @@ export function SiteHost() {
         </Dialog.Portal>
       </Dialog.Root>
     </>
+  );
+}
+
+/** Records the forms the user sends themselves, once their site says they arrived. */
+function useSentForms() {
+  const qc = useQueryClient();
+  useEffect(
+    () =>
+      onExtension((e) => {
+        const id = e.type === "sent" && e.at && formOn(e.at.tabId);
+        if (!id) return;
+        forgetForm(id);
+        sentByUser(id);
+        markApplied(id).then(
+          (app) => {
+            closeSiteOf(id);
+            toast.success(`Sent to ${app.company}`, { body: app.title });
+            void qc.invalidateQueries({ queryKey: pipelineKeys.all });
+            void qc.invalidateQueries({ queryKey: ["home"] });
+          },
+          (error: Error) =>
+            toast.error("It was sent, but Njia couldn’t save that", {
+              body: `${error.message} Press I’ve applied on it.`,
+            }),
+        );
+      }),
+    [qc],
   );
 }
 
@@ -495,6 +526,7 @@ function Footer({
       { id: app.id, update: { answers: {}, documents: {}, message: null } },
       {
         onSuccess: () => {
+          forgetForm(app.id);
           closeSite();
           toast.success(`Marked as applied to ${app.company}`, {
             body: app.title,
@@ -506,7 +538,9 @@ function Footer({
   return (
     <footer className="flex shrink-0 items-center justify-end gap-3 px-4 py-3 sm:py-4 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:[&>button]:flex-1 sm:px-6">
       <p className="flex-1 text-xs text-fg-muted max-sm:hidden">
-        Press send on their form, then tell Njia.
+        {state.step === "done" && seesSent()
+          ? "Press send on their form. Njia notices when it’s sent."
+          : "Press send on their form, then tell Njia."}
       </p>
       {canFill && (
         <Button

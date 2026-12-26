@@ -60,8 +60,47 @@ const fillFrame = async (url, answers) => (location.href === url ? globalThis.nj
 async function fill(njiaTab, at, answers) {
   if (at.tabId !== njiaTab && (await opened())[at.tabId] !== njiaTab) return null
   const [done] = await run(at.tabId, [at.frameId], fillFrame, [at.url, answers])
+  if (done?.result) await expect(njiaTab, at)
   if (done?.result && at.tabId !== njiaTab) await chrome.action.setBadgeText({ tabId: at.tabId, text: '✓' }).catch(() => {})
   return done?.result ?? null
+}
+
+// Forms Njia filled in that the user may send, by tab. Kept apart from
+// `opened`, so starting on the next application doesn't lose them.
+const filled = async () => (await chrome.storage.session.get('filled')).filled ?? {}
+const setFilled = async (tabId, form) => {
+  const { [tabId]: _, ...rest } = await filled()
+  await chrome.storage.session.set({ filled: form ? { ...rest, [tabId]: form } : rest })
+}
+
+/** Watches a form's page, or the one it led to, for the site saying it arrived. */
+async function listen(tabId, frameIds) {
+  const form = (await filled())[tabId]
+  if (!form) return
+  // In Njia's own tab, only the frames are the employer's.
+  const frames = frameIds ?? (tabId === form.njia ? (await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: () => 0 })).map((r) => r.frameId).filter((id) => id !== 0) : [0])
+  if (!frames.length) return
+  const target = { tabId, frameIds: frames }
+  await chrome.scripting.executeScript({ target, files: ['sent.js'] })
+  await chrome.scripting.executeScript({ target, func: (earlier) => globalThis.njiaSent?.(earlier), args: [Date.now() - (form.pressed ?? 0) < 10 * 60_000] })
+}
+async function expect(njiaTab, at) {
+  await setFilled(at.tabId, { njia: njiaTab })
+  await listen(at.tabId, [at.frameId]).catch(() => {})
+}
+
+/** It arrived: Njia records it, and the user goes back there. */
+async function arrived(tabId) {
+  const form = (await filled())[tabId]
+  if (!form?.pressed) return
+  await setFilled(tabId, null)
+  await chrome.tabs.sendMessage(form.njia, { type: 'sent', at: { tabId } }, { frameId: 0 }).catch(() => {})
+  if (tabId === form.njia) return
+  await say(form.njia, tabId, { state: 'done', text: 'Sent. Taking you back to Njia.' }).catch(() => {})
+  // Long enough to see what their page says. Its tab stays open.
+  await new Promise((resolve) => setTimeout(resolve, 2500))
+  const njia = await chrome.tabs.update(form.njia, { active: true })
+  await chrome.windows.update(njia.windowId, { focused: true })
 }
 
 // Njia's own tab counts for the forms in its frames.
@@ -163,6 +202,8 @@ const ALREADY = /already (applied|submitted)/i
 
 /** Presses send once, then waits for the site to say what became of it. */
 async function send(njiaTab, at, id) {
+  // Njia presses it and sees for itself what comes of it.
+  await setFilled(at.tabId, null)
   const before = (await look(at.tabId)).map((p) => p.text).join(' ')
   if (!(await press(njiaTab, at, id))) return { status: 'blocked', reason: 'The page changed before it was sent.' }
   let until = Date.now() + 25_000
@@ -209,6 +250,14 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     void opened().then((from) => from[tab] !== undefined && chrome.tabs.sendMessage(from[tab], { type: 'choice', choice: message.choice, at: { tabId: tab } }, { frameId: 0 }).catch(() => {}))
     return
   }
+  if (tab !== undefined && message.type === 'pressed') {
+    void filled().then((forms) => forms[tab] && setFilled(tab, { ...forms[tab], pressed: Date.now() }))
+    return
+  }
+  if (tab !== undefined && message.type === 'sent') {
+    void arrived(tab).catch(() => {})
+    return
+  }
   if (tab === undefined || sender.frameId !== 0 || !isNjia(sender.url)) return
   const work = {
     // A new application: forget the tabs of the last one.
@@ -221,6 +270,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     status: () => say(tab, message.at.tabId, message.status),
     update,
     focus: () => focus(tab, message.at.tabId),
+    // The frame inside Njia shows another page.
+    landed: () => listen(tab),
     press: () => press(tab, message.at, message.press),
     send: () => send(tab, message.at, message.press),
     close: async () => (message.at.tabId !== tab && (await mine(tab, message.at.tabId)) ? chrome.tabs.remove(message.at.tabId) : null),
@@ -242,6 +293,7 @@ chrome.tabs.onCreated.addListener(async (tab) => {
 })
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {
+  if ((await filled())[tabId]) await setFilled(tabId, null)
   const from = await opened()
   if (!(tabId in from)) return
   delete from[tabId]
@@ -260,6 +312,7 @@ const tell = async (tabId, type) => {
 chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
   if (change.status !== 'complete' || isCheck(tab)) return
   void draw(tabId)
+  if (!isNjia(tab.url)) void listen(tabId).catch(() => {})
   void tell(tabId, 'loaded')
 })
 

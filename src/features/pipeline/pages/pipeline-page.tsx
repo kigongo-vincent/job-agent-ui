@@ -17,7 +17,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useCompact } from '@/shared/hooks/use-phone'
 import { useTab } from '@/shared/hooks/use-tab'
-import { Badge, Button, CompanyLogo, EmptyState, Field, Input, Menu, MenuItem, MenuSeparator, MenuSub, Modal, Segmented, Skeleton } from '@/shared/ui'
+import { ApplyHint, Badge, Button, CompanyLogo, EmptyState, Field, Input, Menu, MenuItem, MenuSeparator, MenuSub, Modal, Segmented, Skeleton } from '@/shared/ui'
 import { cn } from '@/shared/lib/cn'
 import { relativeTime } from '@/shared/lib/format'
 import { toneText } from '@/shared/lib/tone'
@@ -201,6 +201,7 @@ function Card({ app }: { app: Application }) {
           <CardMenu app={app} />
         </div>
         <AgentLine applicationId={app.id} />
+        <ApplyHint ease={app.ease} className="text-xs text-fg-muted" />
 
         <div className="flex items-center justify-between gap-2">
           {app.stage === 'draft' && app.channel !== 'manual' ? (

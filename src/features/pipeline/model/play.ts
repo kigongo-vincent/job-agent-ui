@@ -20,6 +20,7 @@ import {
 } from "./extension";
 import { closeSite, lockSite } from "./site-store";
 import { draftRest } from "./draft-rest";
+import { forgetForm, rememberForm } from "./sent";
 
 /**
  * Plays the applications waiting on an employer's form, one at a time: the
@@ -108,6 +109,16 @@ const wordsOf = (e: unknown) =>
   e instanceof Error ? e.message : "That didn’t work.";
 
 class NeedsYou extends Error {}
+/** The user sent it themselves, and their site said it arrived. */
+class Went extends Error {}
+const went = new Set<string>();
+export function sentByUser(id: string) {
+  const item = play.items.find((i) => i.app.id === id);
+  if (!item) return;
+  // One that's under way stops waiting for the user; see waitForUser.
+  if (item.state === "working" || item.state === "paused") went.add(id);
+  else update(id, { state: "sent", note: undefined });
+}
 
 export async function startPlay(
   apps: Application[],
@@ -115,6 +126,7 @@ export async function startPlay(
   qc: QueryClient,
 ) {
   if (play.running || apps.length === 0) return;
+  went.clear();
   closeSite();
   lockSite(true);
   set({
@@ -143,7 +155,12 @@ export async function startPlay(
       try {
         update(app.id, { note: undefined, ...(await playOne(app, send, note)) });
       } catch (e) {
-        update(app.id, { state: "needs_you", note: wordsOf(e) });
+        update(
+          app.id,
+          e instanceof Went
+            ? { state: "sent", note: undefined }
+            : { state: "needs_you", note: wordsOf(e) },
+        );
       }
       set({ frame: null });
       void qc.invalidateQueries({ queryKey: pipelineKeys.all });
@@ -191,6 +208,7 @@ async function waitForUser(
   try {
     for (const until = Date.now() + PATIENCE; Date.now() < until; ) {
       await pause(1500);
+      if (went.has(app.id)) throw new Went();
       if (chosen() === "skip") throw new NeedsYou(`Skipped. ${note}`);
       if (chosen() === "continue") return;
       const seen = await watchForm(at, ids);
@@ -352,6 +370,7 @@ async function playOne(
       note("Filling it in");
       const failed = await fillForm(at, answers);
       if (failed) {
+        rememberForm(at, app.id);
         const filled = new Set(answers.map((a) => a.id).filter((id) => !failed.includes(id)));
         note("Writing the rest");
         let trouble = "";
@@ -432,12 +451,14 @@ async function playOne(
       if (!framed) return { state: "filled", note: `Check it in its tab, then send it.${first}` };
       if (!(await userSent(at, `It’s filled in. Check it and press send on their form.${first}`)))
         return { state: "needs_you", note: "Filled in, but not sent." };
+      forgetForm(app.id);
       await recordOutcome(app.id, { status: "unsure", url: at.url });
       await recordOutcome(app.id, { status: "sent" });
       return { state: "sent" };
     }
 
     note("Sending it");
+    forgetForm(app.id);
     // Recorded first: whatever happens next, it's never sent twice.
     await recordOutcome(app.id, { status: "unsure", url: at.url });
     const result = await sendForm(at, page.submit).catch(() => null);

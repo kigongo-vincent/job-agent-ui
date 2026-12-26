@@ -1,3 +1,4 @@
+export * from './apply-hint'
 export { Advert, Bullets, type AdvertSection } from './advert'
 export { Avatar } from './avatar'
 export { Badge } from './badge'

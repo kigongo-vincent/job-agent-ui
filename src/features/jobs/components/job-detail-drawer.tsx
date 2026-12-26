@@ -20,7 +20,7 @@ import {
   Warning,
 } from '@phosphor-icons/react'
 import { useState } from 'react'
-import { Advert, Badge, Bullets, Button, CompanyLogo, Drawer, Segmented, Skeleton } from '@/shared/ui'
+import { Advert, ApplyHint, Badge, Bullets, Button, CompanyLogo, Drawer, Segmented, Skeleton } from '@/shared/ui'
 import { cn } from '@/shared/lib/cn'
 import { relativeTime, shortDate } from '@/shared/lib/format'
 import { useJobDetail } from '../api/queries'
@@ -121,6 +121,7 @@ function JobTab({ job }: { job: JobDetail }) {
           </Fact>
           <Fact icon={applyWay(job).icon} label="How to apply">
             {applyWay(job).label}
+            <ApplyHint ease={job.ease} className="mt-1 text-sm font-normal text-fg-muted" />
           </Fact>
         </dl>
         <p className="flex items-center gap-1.5 text-xs text-fg-subtle">

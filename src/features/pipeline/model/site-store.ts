@@ -23,6 +23,9 @@ export const openSite = (app: Application) =>
     : set({ app, open: true });
 export const closeSite = () => set({ ...snap, open: false }); // keep `app` so the closing animation still has content
 
+/** Closes the window if it's on this application. */
+export const closeSiteOf = (id: string) => void (snap.app?.id === id && closeSite());
+
 export const useSiteHost = () =>
   useSyncExternalStore(
     (f) => (subs.add(f), () => subs.delete(f)),

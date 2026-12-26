@@ -1,4 +1,4 @@
-import type { AdvertSection } from "@/shared/ui";
+import type { AdvertSection, Ease } from "@/shared/ui";
 import type { DocKind } from "@/features/profile";
 
 /**
@@ -33,6 +33,8 @@ export type Application = {
   missing: number;
   /** Short summary of what's missing, e.g. "2 questions · Transcript, National ID". */
   needs?: string | null;
+  /** What sending it takes; only for drafts. */
+  ease?: Ease;
   updatedAt: string;
   updatedBy: StatusSource;
 };

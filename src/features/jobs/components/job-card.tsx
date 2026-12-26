@@ -1,13 +1,13 @@
 import { BookmarkSimple, CalendarBlank, CaretRight, CheckCircle, Clock, MapPin, Money, PaperPlaneTilt, Prohibit, ThumbsDown, ThumbsUp, Warning, XCircle } from '@phosphor-icons/react'
 import { motion } from 'motion/react'
 import type { ReactNode } from 'react'
-import { Badge, Button, CompanyLogo } from '@/shared/ui'
+import { ApplyHint, Badge, Button, CompanyLogo } from '@/shared/ui'
 import { cn } from '@/shared/lib/cn'
 import { fadeUp } from '@/shared/lib/motion'
 import { relativeTime, shortDate } from '@/shared/lib/format'
 import type { Job } from '../api/types'
 import { fitOf } from '../model/fit'
-import { applyWay, MODE } from '../model/labels'
+import { MODE } from '../model/labels'
 import { useJobActions } from '../model/use-job-actions'
 import { FitMeter } from './job-parts'
 import { JobMenu } from './job-menu'
@@ -78,6 +78,7 @@ export function JobCard({ job, onOpen }: { job: Job; onOpen: (id: string) => voi
               </Meta>
             )}
           </ul>
+          {job.state !== 'applied' && <ApplyHint ease={job.ease} className="text-sm text-fg-muted max-sm:-mr-20" />}
           {job.blocker && (
             <p className="flex items-start gap-1.5 text-sm text-fg max-sm:-mr-20">
               <Prohibit className="mt-0.5 size-4 shrink-0 text-danger" />
@@ -121,11 +122,6 @@ export function JobCard({ job, onOpen }: { job: Job; onOpen: (id: string) => voi
         </Button>
 
         <div className="ml-auto flex items-center gap-3">
-          <span className="hidden items-center gap-1.5 text-xs text-fg-muted sm:flex">
-            <span className="text-sm">{applyWay(job).icon}</span>
-            {applyWay(job).label}
-          </span>
-          <span className="hidden h-5 w-px bg-surface-3 sm:block" />
           <div className="flex" role="group" aria-label="Rate this match">
             <Button size="icon" variant="ghost" aria-label="Good match" aria-pressed={job.feedback === 'up'} className={cn(job.feedback === 'up' && 'text-primary-ink')} onClick={() => a.rate('up')}>
               <ThumbsUp weight={job.feedback === 'up' ? 'fill' : 'regular'} className="size-4.5" />

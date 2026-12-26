@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { answerForm } from "../api/queries";
 import { draftRest } from "./draft-rest";
+import { rememberForm } from "./sent";
 import {
   fillForm,
+  formLanded,
   onExtension,
   readForm,
   startForm,
@@ -123,6 +125,7 @@ export function useAutofill(id: string, allowed: boolean) {
             step: "stopped",
             reason: "The page changed. Try again.",
           });
+        rememberForm(found.at, id);
         const filled = new Set(answers.map((a) => a.id).filter((a) => !failed.includes(a)));
         show({ step: "answering" });
         let problem: string | undefined;
@@ -171,6 +174,10 @@ export function useAutofill(id: string, allowed: boolean) {
     on,
     state,
     fill: () => void run(false),
-    loaded: () => void (on && run(true)),
+    loaded: () => {
+      if (!on) return;
+      formLanded();
+      void run(true);
+    },
   };
 }

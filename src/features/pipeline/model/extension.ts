@@ -7,7 +7,7 @@ import type { FieldAnswer, FormPage } from "../api/types";
  * the employer's form in the modal's frame or in a tab opened from it.
  */
 export type FormAt = { tabId: number; frameId?: number; url?: string };
-export type ExtensionEvent = { type: "ready" | "loaded" | "fill" | "person" | "choice"; at?: FormAt; choice?: "continue" | "skip" };
+export type ExtensionEvent = { type: "ready" | "loaded" | "fill" | "person" | "choice" | "sent"; at?: FormAt; choice?: "continue" | "skip" };
 
 type Reply = {
   njia?: string;
@@ -45,6 +45,8 @@ const atLeast = (wanted: string) =>
   installed().localeCompare(wanted, "en", { numeric: true }) >= 0;
 
 export const canPlay = () => atLeast(OLDEST_FOR_PLAY);
+/** It notices when the user has sent a form themselves. */
+export const seesSent = () => atLeast("1.8.0");
 export const canReload = () => atLeast(FIRST_TO_RELOAD);
 /** Chrome keeps this copy up to date by itself. */
 export const fromStore = () =>
@@ -99,6 +101,10 @@ export const frameForm = () => ask<{ tabId: number } | null>({ type: "frame" }, 
 export const showForm = (url: string) =>
   ask<{ tabId: number } | null>({ type: "show", url }, 20_000);
 
+/** The frame shows another page, which may be the site saying it arrived. */
+export const formLanded = () =>
+  void ask({ type: "landed" }, 10_000).catch(() => undefined);
+
 export const closeForm = (at: FormAt) => ask<null>({ type: "close", at }, 5_000);
 
 export const pressNext = (at: FormAt, press: string) =>
@@ -145,7 +151,6 @@ export type PanelStatus = {
   step?: string;
   /** The button that goes on, when Njia is waiting. */
   go?: string;
-  /** Offers to draft what's still empty. */
 };
 /** Shows it on a tab and those opened from it. Nothing depends on it, so a failure is ignored. */
 export const tellForm = (at: FormAt, status: PanelStatus) =>

@@ -1,4 +1,4 @@
-import type { AdvertSection } from '@/shared/ui'
+import type { AdvertSection, Ease } from '@/shared/ui'
 
 export type JobChannel = 'email' | 'form' | 'ats'
 export type JobState = 'new' | 'saved' | 'applied' | 'skipped'
@@ -33,6 +33,8 @@ export type Job = {
   blocker: string | null
   /** How the employer wants applications; empty when the advert doesn't say. */
   applyBy: 'email' | 'site' | 'hand' | ''
+  /** What applying takes. */
+  ease?: Ease
   /** Scam or quality warnings. A flagged job is never auto-applied to. */
   flags: string[]
   state: JobState
