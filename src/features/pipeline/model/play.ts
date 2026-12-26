@@ -23,7 +23,7 @@ import { autoSends, GRACE } from "./auto-send";
 import { closeSite, lockSite, openSite } from "./site-store";
 import { draftRest, OWN_WORDS } from "./draft-rest";
 import { forgetForm, rememberForm } from "./sent";
-import type { OpenQuestions } from "./use-autofill";
+import { split, type OpenQuestions } from "./use-autofill";
 
 /**
  * Plays the applications waiting on an employer's form, one at a time: the
@@ -236,7 +236,8 @@ async function waitForUser(
   let choice: Choice | null = null;
   choose = (c) => (choice = c);
   const chosen = () => choice as Choice | null;
-  await focusForm(at).catch(() => undefined);
+  // The questions are asked here, not on their page.
+  if (!play.helping) await focusForm(at).catch(() => undefined);
   try {
     for (const until = Date.now() + PATIENCE; Date.now() < until; ) {
       await pause(1500);
@@ -445,7 +446,7 @@ async function playOne(
     if (fresh.length > 0) {
       fresh.forEach((f) => asked.add(key(found, f.id, f.label)));
       note("Writing your answers");
-      const { answers, ownWords } = await answerForm(app.id, page);
+      const { answers, ownWords, yours: theirs = [] } = await answerForm(app.id, page);
       note("Filling it in");
       const failed = await fillForm(at, answers);
       if (failed) {
@@ -465,11 +466,14 @@ async function playOne(
         const yours = page.fields.filter((f) => f.required && !f.value && !filled.has(f.id));
         const unsure = new Set([...yours, ...drafted].map((f) => f.id));
         const helped = page.fields.filter((f) => f.kind !== "file" && (f.kind === "long" || unsure.has(f.id)));
-        update(app.id, { help: helped.length > 0 ? { at, fields: helped, ownWords: !!ownWords } : undefined });
+        const asks = split(yours, theirs);
+        update(app.id, { help: helped.length > 0 ? { at, fields: helped, ownWords: !!ownWords, ...asks } : undefined });
         // Suggestions never go out before the user has had a chance to see them.
         const suggested = send && drafted.length > 0;
         const auto = suggested && autoSends();
         const check = suggested && !auto;
+        // Njia asks for what's missing. It stays here until the user closes that.
+        if (asks.missing.length > 0) set({ helping: true });
         if (yours.length > 0 || check)
           await waitForUser(
             app,

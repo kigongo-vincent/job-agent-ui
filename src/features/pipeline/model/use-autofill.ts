@@ -21,6 +21,10 @@ export type OpenQuestions = {
   fields: FormPage["fields"];
   /** Their form bans AI. */
   ownWords: boolean;
+  /** The ids of those that are required and still empty. Njia asks about them one by one. */
+  missing: string[];
+  /** Required and empty too, but the user must answer these on the form. */
+  byHand: string[];
 };
 
 export type FillState =
@@ -35,6 +39,15 @@ export type FillState =
       problem?: string;
     }
   | { step: "stopped"; reason: string };
+
+/** Which of the empty questions Njia can ask about, and which only the user may answer. */
+export function split(empty: FormPage["fields"], yours: string[]) {
+  const asks = (f: FormPage["fields"][number]) => f.kind !== "file" && !yours.includes(f.id);
+  return {
+    missing: empty.filter(asks).map((f) => f.id),
+    byHand: empty.filter((f) => !asks(f)).map((f) => f.label),
+  };
+}
 
 const brief = (label: string) =>
   label.length > 50 ? `${label.slice(0, 48).trimEnd()}…` : label;
@@ -130,7 +143,7 @@ export function useAutofill(id: string, allowed: boolean) {
         running.current = true;
 
         show({ step: "answering" });
-        const { answers, left, ownWords } = await answerForm(id, found.page);
+        const { answers, left, ownWords, yours = [] } = await answerForm(id, found.page);
         if (!alive.current) return;
         show({ step: "filling" });
         const failed = await fillForm(found.at, answers);
@@ -151,13 +164,17 @@ export function useAutofill(id: string, allowed: boolean) {
         const missed = found.page.fields.filter((f) => f.required && failed.includes(f.id));
         const settled = new Set(wrote.map((f) => f.label));
         const unsure = new Set([...left, ...missed.map((f) => f.label), ...settled]);
+        const empty = found.page.fields.filter(
+          (f) => f.required && !f.value && !filled.has(f.id) && !drafted.has(f.id),
+        );
         if (alive.current)
           setOpen({
             at: found.at,
             fields: found.page.fields.filter(
-              (f) => f.kind !== "file" && (f.kind === "long" || unsure.has(f.label)),
+              (f) => f.kind !== "file" && (f.kind === "long" || unsure.has(f.label) || empty.includes(f)),
             ),
             ownWords: !!ownWords,
+            ...split(empty, yours),
           });
         show({
           step: "done",

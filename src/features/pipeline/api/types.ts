@@ -131,7 +131,7 @@ export type FormPage = {
   url: string;
   title: string;
   heading: string;
-  fields: { id: string; label: string; kind?: string; value?: string; required?: boolean }[];
+  fields: { id: string; label: string; kind?: string; value?: string; required?: boolean; options?: string[] }[];
   next: string;
   submit: string;
   password: boolean;

@@ -85,7 +85,11 @@ function Site({ app, byHand }: { app: Application; byHand: boolean }) {
   const { on, state, open, settle, fill, loaded } = useAutofill(app.id, !!data?.fillable);
   const [tab, setTab] = useState<"form" | "answers">("form");
   const [opened, setOpened] = useState(false);
-  const [helping, setHelping] = useState(false);
+  // Njia asks for what's missing without being told to, until the user closes it.
+  const asking = open ? `${open.at.tabId} ${open.at.url} ${open.missing.join()}` : "";
+  const [help, setHelp] = useState({ asking: "", shown: false });
+  const helping = help.asking === asking ? help.shown : !!open && open.missing.length > 0;
+  const setHelping = (shown: boolean) => setHelp({ asking, shown });
   const [landed, setLanded] = useState(false);
   const [setup, setSetup] = useState(false);
   const framed = !!data?.framed && !data.maybeSent;
@@ -308,7 +312,7 @@ function Site({ app, byHand }: { app: Application; byHand: boolean }) {
       {/* A new page has new questions, so it starts afresh. */}
       {helping && open && (
         <Companion
-          key={`${open.at.tabId} ${open.at.url}`}
+          key={asking}
           applicationId={app.id}
           open={open}
           onPlaced={settle}

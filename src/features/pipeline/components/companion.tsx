@@ -3,19 +3,36 @@ import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/shared/lib/cn";
 import { toast } from "@/shared/lib/toast";
-import { Button, Textarea } from "@/shared/ui";
+import { Button, Chip, Textarea } from "@/shared/ui";
 import { helpAnswer, type AnswerTurn } from "../api/queries";
 import type { FieldAnswer } from "../api/types";
-import { fillForm } from "../model/extension";
+import { fillForm, watchForm } from "../model/extension";
 import type { OpenQuestions } from "../model/use-autofill";
 
 type Message = AnswerTurn & { answers?: FieldAnswer[]; placed?: boolean };
 const brief = (label: string) => (label.length > 90 ? `${label.slice(0, 88).trimEnd()}…` : label);
 
-/** A small chat beside the form: the user says what to answer, Njia asks for what's missing, and the answers go into their form. */
+type Field = OpenQuestions["fields"][number];
+/** More than this are easier to type than to look through. */
+const MAX_CHOICES = 8;
+const choicesOf = (f?: Field) =>
+  f?.kind === "tick" ? ["Yes"] : f?.options && f.options.length <= MAX_CHOICES ? f.options : [];
+
+/** Whether a question is still unanswered on the form. The user may have done it there. */
+async function stillEmpty(at: OpenQuestions["at"], id: string) {
+  const seen = await watchForm(at, [id]).catch(() => null);
+  const pages = seen?.find((g) => g.tabId === at.tabId)?.pages ?? [];
+  return pages.length === 0 || pages.some((p) => p.blank !== 0);
+}
+
+/**
+ * A small chat beside the form. Njia asks for each missing answer in turn and
+ * puts it in their form. After that, or when nothing is missing, the user can
+ * say what to change.
+ */
 export function Companion({
   applicationId,
-  open: { at, fields, ownWords },
+  open: { at, fields, ownWords, missing, byHand },
   onPlaced,
   onClose,
 }: {
@@ -25,33 +42,72 @@ export function Companion({
   onPlaced?: (labels: string[]) => void;
   onClose: () => void;
 }) {
-  const [chat, setChat] = useState<Message[]>([]);
+  const labelOf = (id: string) => fields.find((f) => f.id === id)?.label ?? "Their question";
+  const question = (id: string): Message => ({ by: "njia", text: labelOf(id) });
+  const [chat, setChat] = useState<Message[]>(() => missing.slice(0, 1).map(question));
+  /** What's still to ask, the current question first. */
+  const [queue, setQueue] = useState(missing);
+  const [skipped, setSkipped] = useState<string[]>([]);
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
-  const labelOf = (id: string) => fields.find((f) => f.id === id)?.label ?? "Their question";
+  const current = fields.find((f) => f.id === queue[0]);
   /** A question with several choices has an answer for each. */
   const grouped = (answers: FieldAnswer[]) =>
     [...new Set(answers.map((a) => a.id))].map((id) => ({
       id,
       label: labelOf(id),
-      value: answers.filter((a) => a.id === id).map((a) => a.value).join(", "),
+      value: answers
+        .filter((a) => a.id === id)
+        .map((a) => a.value)
+        .join(", "),
     }));
 
+  const next = useMutation({
+    mutationFn: async () => {
+      for (let n = 1; n < queue.length; n++) if (await stillEmpty(at, queue[n]!)) return queue.slice(n);
+      return [];
+    },
+    onSuccess: (rest) => {
+      setQueue(rest);
+      setChat((c) => [...c, ...rest.slice(0, 1).map(question)]);
+    },
+  });
+  const place = useMutation({
+    mutationFn: async ({ answers }: { n: number; answers: FieldAnswer[] }) => {
+      const failed = await fillForm(at, answers);
+      if (!failed) throw new Error("Their page has changed. Press Fill this page, then try again.");
+      const placed = grouped(answers.filter((a) => !failed.includes(a.id)));
+      return { placed, failed: [...new Set(failed)].map(labelOf) };
+    },
+    onSuccess: ({ placed, failed }, { n }) => {
+      if (placed.length > 0) onPlaced?.(placed.map((a) => a.label));
+      if (failed.length > 0)
+        toast.error("Not everything went in", { body: `Answer on the form: ${failed.map(brief).join(", ")}` });
+      else setChat((c) => c.map((m, i) => (i === n ? { ...m, placed: true } : m)));
+      if (placed.some((a) => a.id === current?.id)) next.mutate();
+    },
+    onError: (e) => toast.error("Not in the form", { body: e.message }),
+  });
   const ask = useMutation({
     mutationFn: (turns: Message[]) =>
       helpAnswer(
         applicationId,
-        fields,
+        current ? [current] : fields,
         turns.slice(-20).map(({ by, text, answers }) => ({
           by,
           text: answers?.length
-            ? `${text}\nAnswers given: ${grouped(answers).map((a) => `${a.label}: ${a.value}`).join("\n")}`
+            ? `${text}\nAnswers given: ${grouped(answers)
+                .map((a) => `${a.label}: ${a.value}`)
+                .join("\n")}`
             : text,
         })),
         ownWords,
       ),
-    onSuccess: ({ reply, answers }, turns) =>
-      setChat([...turns, { by: "njia", text: reply, answers }]),
+    onSuccess: ({ reply, answers }, turns) => {
+      setChat([...turns, { by: "njia", text: reply, answers }]);
+      // Longer answers are Njia's wording, so the user reads those first.
+      if (current && current.kind !== "long" && answers.length > 0) place.mutate({ n: turns.length, answers });
+    },
     onError: (e, turns) => {
       // Theirs to send again.
       setChat(turns.slice(0, -1));
@@ -59,34 +115,24 @@ export function Companion({
       toast.error("No answer", { body: e.message });
     },
   });
-  const place = useMutation({
-    mutationFn: async (n: number) => {
-      const answers = chat[n]?.answers ?? [];
-      const failed = await fillForm(at, answers);
-      if (!failed) throw new Error("Their page has changed. Press Fill this page, then try again.");
-      const labels = grouped(answers.filter((a) => !failed.includes(a.id))).map((a) => a.label);
-      return { labels, failed: [...new Set(failed)].map(labelOf) };
-    },
-    onSuccess: ({ labels, failed }, n) => {
-      if (labels.length > 0) onPlaced?.(labels);
-      if (failed.length > 0)
-        toast.error("Not everything went in", { body: `Answer on the form: ${failed.map(brief).join(", ")}` });
-      else setChat((c) => c.map((m, i) => (i === n ? { ...m, placed: true } : m)));
-    },
-    onError: (e) => toast.error("Not in the form", { body: e.message }),
-  });
-  const say = () => {
-    if (!text.trim() || ask.isPending) return;
-    const turns: Message[] = [...chat, { by: "user", text: text.trim() }];
+  const busy = ask.isPending || place.isPending || next.isPending;
+  const say = (said: string) => {
+    if (!said.trim() || busy) return;
+    const turns: Message[] = [...chat, { by: "user", text: said.trim() }];
     setChat(turns);
     setText("");
     ask.mutate(turns);
   };
+  const skip = () => {
+    if (current) setSkipped((s) => [...s, current.label]);
+    next.mutate();
+  };
+  const theirs = [...byHand, ...skipped];
 
   useEffect(() => {
     // Newer Chrome returns a promise here, which React would take for a clean-up and crash on.
     void end.current?.scrollIntoView({ block: "end" });
-  }, [chat.length, ask.isPending]);
+  }, [chat.length, busy, queue.length]);
 
   return (
     <section
@@ -96,6 +142,11 @@ export function Companion({
       <header className="flex shrink-0 items-center gap-2 px-4 py-3">
         <Sparkle weight="fill" className="size-5 text-primary-ink" />
         <h3 className="flex-1 font-semibold text-fg">Help me answer</h3>
+        {current && missing.length > 1 && (
+          <span className="text-sm tabular-nums text-fg-muted">
+            {missing.length - queue.length + 1} of {missing.length}
+          </span>
+        )}
         <button
           type="button"
           aria-label="Close help"
@@ -109,17 +160,27 @@ export function Companion({
       <div aria-live="polite" className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-3 text-sm">
         {ownWords && (
           <p className="rounded-lg bg-warning-soft p-3 text-warning-fg">
-            This employer doesn’t allow AI, so Njia can only help with choices here. Write the open questions, and answer their promise, yourself.
+            This employer doesn’t allow AI, so Njia can only help with choices here. Write the open questions, and
+            answer their promise, yourself.
           </p>
         )}
-        <div className="space-y-2 rounded-xl bg-surface-2 p-3.5">
-          <p className="text-fg">Tell Njia what to say. One message can cover several of these:</p>
-          <ul className="list-disc space-y-1 pl-4 text-fg-muted">
-            {fields.map((f) => (
-              <li key={f.id} className="break-words">{brief(f.label)}</li>
-            ))}
-          </ul>
-        </div>
+        {missing.length > 0 ? (
+          <p className="text-fg-muted">
+            Their form needs {missing.length === 1 ? "one more answer" : `${missing.length} more answers`}. A rough one
+            is fine.
+          </p>
+        ) : (
+          <div className="space-y-2 rounded-xl bg-surface-2 p-3.5">
+            <p className="text-fg">Tell Njia what to say. One message can cover several of these:</p>
+            <ul className="list-disc space-y-1 pl-4 text-fg-muted">
+              {fields.map((f) => (
+                <li key={f.id} className="break-words">
+                  {brief(f.label)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {chat.map((m, n) => (
           <div
             key={n}
@@ -141,9 +202,9 @@ export function Companion({
                 </dl>
                 <Button
                   size="sm"
-                  onClick={() => place.mutate(n)}
-                  disabled={place.isPending || m.placed}
-                  loading={place.isPending && place.variables === n}
+                  onClick={() => place.mutate({ n, answers: m.answers ?? [] })}
+                  disabled={busy || m.placed}
+                  loading={place.isPending && place.variables.n === n}
                   leading={m.placed ? <CheckCircle /> : undefined}
                 >
                   {m.placed ? "In the form" : "Put in the form"}
@@ -152,30 +213,64 @@ export function Companion({
             )}
           </div>
         ))}
-        {ask.isPending && <p role="status" className="text-fg-muted">Thinking…</p>}
+        {ask.isPending && (
+          <p role="status" className="text-fg-muted">
+            Thinking…
+          </p>
+        )}
+        {current && !busy && (
+          <div className="flex flex-wrap items-center gap-2">
+            {choicesOf(current).map((o) => (
+              <Chip key={o} onToggle={() => say(o)} className="h-auto min-h-8 py-1.5 text-left">
+                {o}
+              </Chip>
+            ))}
+            <Button size="sm" variant="ghost" onClick={skip}>
+              Skip
+            </Button>
+          </div>
+        )}
+        {missing.length > 0 && queue.length === 0 && !busy && (
+          <div className="space-y-3 rounded-xl bg-surface-2 p-3.5 text-fg">
+            <p>
+              {theirs.length > 0
+                ? `That’s all from me. Answer these on the form yourself: ${theirs.map(brief).join(", ")}.`
+                : "That’s everything they need. Check the form before it’s sent."}
+            </p>
+            <Button size="sm" onClick={onClose}>
+              Done
+            </Button>
+          </div>
+        )}
         <div ref={end} />
       </div>
       <form
         className="flex shrink-0 items-end gap-2 px-4 pb-4 pt-1"
         onSubmit={(e) => {
           e.preventDefault();
-          say();
+          say(text);
         }}
       >
         <Textarea
           aria-label="What to say"
-          placeholder="For example: I can start in a month, and I’d rather not relocate"
+          placeholder={current ? "Your answer" : "For example: I can start in a month, and I’d rather not relocate"}
           value={text}
           maxLength={3000}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
             e.preventDefault();
-            say();
+            say(text);
           }}
           className="min-h-20 flex-1"
         />
-        <Button type="submit" aria-label="Send" disabled={!text.trim()} loading={ask.isPending} leading={<PaperPlaneRight weight="fill" />} />
+        <Button
+          type="submit"
+          aria-label="Send"
+          disabled={!text.trim() || busy}
+          loading={ask.isPending}
+          leading={<PaperPlaneRight weight="fill" />}
+        />
       </form>
     </section>
   );
