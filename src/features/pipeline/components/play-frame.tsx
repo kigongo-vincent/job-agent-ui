@@ -1,4 +1,5 @@
 import { CircleNotch, HandWaving, Minus, Stop } from "@phosphor-icons/react";
+import { useEffect } from "react";
 import { cn } from "@/shared/lib/cn";
 import { Button, CompanyLogo } from "@/shared/ui";
 import { continuePlay, hidePlay, skipPlay, stopPlay, usePlay } from "../model/play";
@@ -7,9 +8,35 @@ import { continuePlay, hidePlay, skipPlay, stopPlay, usePlay } from "../model/pl
 export const FORM_SANDBOX =
   "allow-forms allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals";
 
+const EDITABLE = "input, textarea, select, [contenteditable=true]";
+
+/** Filling in a form takes the cursor. While it's out of sight, whoever is typing in Njia gets it straight back. */
+function useKeepTyping(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    const editable = (e: EventTarget | null) =>
+      e instanceof HTMLElement && e.matches(EDITABLE) ? e : null;
+    let typing = editable(document.activeElement);
+    const focused = (e: FocusEvent) => (typing = editable(e.target));
+    const pressed = () => (typing = null);
+    const lost = () => {
+      if (document.activeElement instanceof HTMLIFrameElement) typing?.focus({ preventScroll: true });
+    };
+    document.addEventListener("focusin", focused);
+    document.addEventListener("pointerdown", pressed, true);
+    window.addEventListener("blur", lost);
+    return () => {
+      document.removeEventListener("focusin", focused);
+      document.removeEventListener("pointerdown", pressed, true);
+      window.removeEventListener("blur", lost);
+    };
+  }, [on]);
+}
+
 /** The form Njia is playing, when their site lets it show here. It lives in the app shell, so moving around Njia doesn't stop it. */
 export function PlayFrame() {
   const { items, stopping, frame, hidden } = usePlay();
+  useKeepTyping(hidden && !!frame);
   const at = items.findIndex((i) => i.app.id === frame?.id);
   const item = items[at];
   if (!frame || !item) return null;

@@ -257,6 +257,17 @@ export const useFormPage = (id: string | null) =>
     staleTime: Infinity,
   });
 
+/** Suggests answers to a draft's questions. Nothing is saved until the draft is. */
+export const useAutoAnswer = (id: string) =>
+  useMutation({
+    mutationFn: (questions: string[]) =>
+      http.post<{ answers: Record<string, string> }>(
+        `/applications/${id}/auto-answers`,
+        { questions },
+        { timeoutMs: 100_000 },
+      ),
+  });
+
 /** Answers for a page of their form. The linked AI may be asked, so it can take a while. */
 export const answerForm = (id: string, page: FormPage) =>
   http.post<{ answers: FieldAnswer[]; left: string[] }>(

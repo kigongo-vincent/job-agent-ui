@@ -1,23 +1,25 @@
-import { Files, SlidersHorizontal, UserCircle } from '@phosphor-icons/react'
+import { Files, ListChecks, SlidersHorizontal, UserCircle } from '@phosphor-icons/react'
 import { motion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { useTab } from '@/shared/hooks/use-tab'
 import { fadeUp, stagger } from '@/shared/lib/motion'
 import { Segmented } from '@/shared/ui'
+import { AnswersTab } from '../components/answers-tab'
 import { DetailsTab } from '../components/details-tab'
 import { DocumentLibrary } from '../components/document-library'
 import { PreferencesTab } from '../components/preferences-tab'
 
-type ProfileTab = 'details' | 'documents' | 'preferences'
+type ProfileTab = 'details' | 'documents' | 'answers' | 'preferences'
 
 const TABS: { value: ProfileTab; label: string; icon: ReactNode }[] = [
   { value: 'details', label: 'Details', icon: <UserCircle /> },
   { value: 'documents', label: 'Documents', icon: <Files /> },
+  { value: 'answers', label: 'Form answers', icon: <ListChecks /> },
   { value: 'preferences', label: 'Job preferences', icon: <SlidersHorizontal /> },
 ]
 
 export function ProfilePage() {
-  const [tab, setTab] = useTab<ProfileTab>(['details', 'documents', 'preferences'], 'details')
+  const [tab, setTab] = useTab<ProfileTab>(['details', 'documents', 'answers', 'preferences'], 'details')
   return (
     <motion.div variants={stagger(0.05)} initial="initial" animate="animate" className="grid gap-4">
       <motion.header variants={fadeUp} className="space-y-1">
@@ -38,6 +40,7 @@ export function ProfilePage() {
 
       {tab === 'details' && <DetailsTab />}
       {tab === 'documents' && <DocumentLibrary />}
+      {tab === 'answers' && <AnswersTab />}
       {tab === 'preferences' && <PreferencesTab />}
     </motion.div>
   )

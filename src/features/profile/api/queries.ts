@@ -2,7 +2,7 @@ import { type QueryClient, queryOptions, useMutation, useQuery, useQueryClient }
 import { http } from '@/lib/api'
 import { profileKeys } from './keys'
 import { pickFromDrive } from '../lib/drive-picker'
-import type { DocKind, DocumentFile, DocumentPatch, DocumentsOverview, Preferences, Profile, UploadInput } from './types'
+import type { CommonAnswers, DocKind, DocumentFile, DocumentPatch, DocumentsOverview, Preferences, Profile, UploadInput } from './types'
 
 /** Drafts recount what they're missing when documents change, so applications and Today refresh too. */
 const documentsChanged = (qc: QueryClient) =>
@@ -27,6 +27,18 @@ export function useSaveProfile() {
 
 /** Reads the saved CV again. The result isn't saved: show it for the user to check first. */
 export const useReadCv = () => useMutation({ mutationKey: [...profileKeys.all, 'read-cv'], mutationFn: () => http.post<Profile>('/profile/cv-reading', undefined, { timeoutMs: 90_000 }) })
+
+export const useCommonAnswers = () =>
+  useQuery({ queryKey: profileKeys.answers(), queryFn: ({ signal }) => http.get<CommonAnswers>('/common-answers', { signal }) })
+
+export function useSaveCommonAnswers() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationKey: [...profileKeys.all, 'save-answers'],
+    mutationFn: (a: CommonAnswers) => http.put<CommonAnswers>('/common-answers', a),
+    onSuccess: (a) => qc.setQueryData(profileKeys.answers(), a),
+  })
+}
 
 export function useSavePreferences() {
   const qc = useQueryClient()

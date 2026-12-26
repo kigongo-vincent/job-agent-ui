@@ -28,6 +28,24 @@ export type UploadInput = { file: File; kind: DocKind; library?: boolean }
 export type DocumentPatch = Partial<Pick<DocumentFile, 'label' | 'autoAttach' | 'kind'>>
 
 /** What the agent searches for and where. Same shapes onboarding collected. */
+/** Answered once, for every employer's form. Whatever is empty is asked each time. */
+export type CommonAnswers = {
+  preferredName: string
+  nationality: string
+  /** Where they may work without sponsorship. */
+  workCountries: string[]
+  noticePeriod: string
+  /** A month's pay before tax. */
+  salaryAmount: number | null
+  salaryCurrency: string
+  relocate: '' | 'yes' | 'no'
+  travel: '' | 'yes' | 'no'
+  gender: '' | 'female' | 'male' | 'nonbinary' | 'private'
+  keepPrivate: boolean
+  agreePrivacy: boolean
+  allEmployers: boolean
+}
+
 export type Preferences = { search: SearchProfileDraft; market: MarketChoice }
 
 export type { Profile }

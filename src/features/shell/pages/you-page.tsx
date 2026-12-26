@@ -1,4 +1,4 @@
-import { Bell, CaretRight, ChartLineUp, ChatCircleText, Files, Moon, Plugs, Question, Robot, SignOut, SlidersHorizontal, Sparkle, UserCircle } from '@phosphor-icons/react'
+import { Bell, CaretRight, ChartLineUp, ChatCircleText, Files, Moon, Plugs, Question, Robot, SignOut, ListChecks, SlidersHorizontal, Sparkle, UserCircle } from '@phosphor-icons/react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { setAgentHistory } from '@/features/agent'
@@ -40,6 +40,9 @@ export function YouPage() {
         </ListLink>
         <ListLink to="/profile" search={{ tab: 'documents' }} icon={<Files />}>
           Documents
+        </ListLink>
+        <ListLink to="/profile" search={{ tab: 'answers' }} icon={<ListChecks />}>
+          Form answers
         </ListLink>
         <ListLink to="/profile" search={{ tab: 'preferences' }} icon={<SlidersHorizontal />}>
           Job preferences

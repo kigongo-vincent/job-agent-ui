@@ -9,6 +9,7 @@ import {
   Paperclip,
   PencilSimple,
   Question,
+  Sparkle,
   WarningCircle,
 } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
@@ -40,6 +41,7 @@ import {
   Textarea,
 } from "@/shared/ui";
 import {
+  useAutoAnswer,
   useDraft,
   useFillForm,
   useMoveApplication,
@@ -50,6 +52,7 @@ import type {
   Application,
   CoverLetter,
   Draft,
+  DraftQuestion,
   DraftUpdate,
 } from "../api/types";
 import { formBusy, formMaybeSent, formRead } from "../model/form";
@@ -134,6 +137,35 @@ function Body({
   const move = useMoveApplication();
   const fill = useFillForm();
   const { form } = draft;
+  const auto = useAutoAnswer(app.id);
+  /** What Auto filled in, until the user changes it. */
+  const [suggested, setSuggested] = useState<Record<string, string>>({});
+  // What an advert asks you to confirm is yours to settle.
+  const canAuto = (q: DraftQuestion) => !q.id.startsWith("ask-");
+  const onAuto = (ids: string[]) =>
+    auto.mutate(ids, {
+      onSuccess: ({ answers: found }) => {
+        // Anything typed meanwhile stays.
+        setAnswers((now) => ({
+          ...now,
+          ...Object.fromEntries(
+            Object.entries(found).filter(([id]) => ids.length === 1 || !now[id]?.trim()),
+          ),
+        }));
+        setSuggested((now) => ({ ...now, ...found }));
+        const left = ids.filter((id) => !found[id]).length;
+        if (left > 0)
+          toast(
+            ids.length === 1
+              ? "This one needs you"
+              : `${left} still ${left === 1 ? "needs" : "need"} you`,
+            {
+              body: "Njia doesn’t guess what your profile doesn’t say. Personal ones can be answered once in Profile, under Form answers.",
+            },
+          );
+      },
+      onError: (e) => toast.error("Couldn’t answer", { body: e.message }),
+    });
   // Njia can do this one: it reads the form first, so you see the answers before anything goes.
   const canFill = !!draft.canFill && !formMaybeSent(form);
   const [answers, setAnswers] = useState<Record<string, string>>(() =>
@@ -157,6 +189,9 @@ function Body({
 
   const openQs = draft.questions.filter(
     (q) => q.required && !answers[q.id]?.trim(),
+  );
+  const blank = draft.questions.filter(
+    (q) => canAuto(q) && !answers[q.id]?.trim(),
   );
   const openDocs = draft.documents.filter((d) => d.required && !attached[d.id]);
   const total =
@@ -395,6 +430,23 @@ function Body({
                 : "From their form. Your answers are kept for next time."
           }
         >
+          {blank.length > 1 && (
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm text-fg-muted">
+                Let Njia answer the {blank.length} empty ones, then check them.
+              </p>
+              <Button
+                size="sm"
+                variant="secondary"
+                leading={<Sparkle />}
+                loading={auto.isPending && auto.variables.length > 1}
+                disabled={auto.isPending}
+                onClick={() => onAuto(blank.map((q) => q.id))}
+              >
+                Auto all
+              </Button>
+            </div>
+          )}
           {draft.questions.map((q) => {
             const needed = q.required && !answers[q.id]?.trim();
             return (
@@ -411,6 +463,9 @@ function Body({
                   <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-warning-fg">
                     <WarningCircle className="size-3.5" /> Needed to send
                   </p>
+                )}
+                {!!suggested[q.id] && answers[q.id] === suggested[q.id] && (
+                  <Badge className="mb-2">Filled in by Auto. Check it.</Badge>
                 )}
                 {q.by === "ai" && answers[q.id] === q.answer && (
                   <Badge className="mb-2">
@@ -467,6 +522,25 @@ function Body({
                     />
                   )}
                 </Field>
+                {canAuto(q) && !answers[q.id]?.trim() && (
+                  <div className="mt-2 flex justify-end">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      leading={<Sparkle />}
+                      aria-label={`Auto: ${q.label}`}
+                      loading={
+                        auto.isPending &&
+                        auto.variables.length === 1 &&
+                        auto.variables[0] === q.id
+                      }
+                      disabled={auto.isPending}
+                      onClick={() => onAuto([q.id])}
+                    >
+                      Auto
+                    </Button>
+                  </div>
+                )}
               </div>
             );
           })}

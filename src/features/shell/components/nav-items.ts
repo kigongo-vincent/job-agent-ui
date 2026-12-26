@@ -37,7 +37,7 @@ export const NAV: NavItem[] = [
     to: '/profile',
     label: 'Profile',
     icon: UserCircle,
-    children: [{ label: 'Details' }, { label: 'Documents', tab: 'documents' }, { label: 'Job preferences', tab: 'preferences' }],
+    children: [{ label: 'Details' }, { label: 'Documents', tab: 'documents' }, { label: 'Form answers', tab: 'answers' }, { label: 'Job preferences', tab: 'preferences' }],
   },
   {
     to: '/settings',
