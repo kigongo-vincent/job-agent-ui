@@ -9,7 +9,7 @@ import type { FieldAnswer } from "../api/types";
 import { fillForm, watchForm } from "../model/extension";
 import type { OpenQuestions } from "../model/use-autofill";
 
-type Message = AnswerTurn & { answers?: FieldAnswer[]; placed?: boolean };
+type Message = AnswerTurn & { answers?: FieldAnswer[]; placed?: boolean; /** Never sent to the AI. */ own?: boolean };
 const brief = (label: string) => (label.length > 90 ? `${label.slice(0, 88).trimEnd()}…` : label);
 
 type Field = OpenQuestions["fields"][number];
@@ -17,6 +17,15 @@ type Field = OpenQuestions["fields"][number];
 const MAX_CHOICES = 8;
 const choicesOf = (f?: Field) =>
   f?.kind === "tick" ? ["Yes"] : f?.options && f.options.length <= MAX_CHOICES ? f.options : [];
+
+/** The user's own words as an answer, or null when they aren't one of the options. */
+function answerAsSaid(f: Field, said: string): FieldAnswer | null {
+  if (f.kind === "tick") return /^y/i.test(said) ? { id: f.id, kind: "tick", value: "yes" } : null;
+  if (!f.options?.length) return { id: f.id, kind: f.kind ?? "text", value: said, loose: f.kind === "combo" };
+  const n = f.options.findIndex((o) => o.trim().toLowerCase() === said.toLowerCase());
+  if (n < 0) return null;
+  return { id: f.id, kind: f.kind === "combo" ? "combo" : "choice", value: f.options[n], ref: f.refs?.[n] };
+}
 
 /** Whether a question is still unanswered on the form. The user may have done it there. */
 async function stillEmpty(at: OpenQuestions["at"], id: string) {
@@ -32,7 +41,7 @@ async function stillEmpty(at: OpenQuestions["at"], id: string) {
  */
 export function Companion({
   applicationId,
-  open: { at, fields, ownWords, missing, byHand },
+  open: { at, fields, ownWords, missing, asSaid, byHand },
   onPlaced,
   onClose,
 }: {
@@ -43,14 +52,16 @@ export function Companion({
   onClose: () => void;
 }) {
   const labelOf = (id: string) => fields.find((f) => f.id === id)?.label ?? "Their question";
-  const question = (id: string): Message => ({ by: "njia", text: labelOf(id) });
-  const [chat, setChat] = useState<Message[]>(() => missing.slice(0, 1).map(question));
+  const question = (id: string): Message => ({ by: "njia", text: labelOf(id), own: asSaid.includes(id) });
+  const [chat, setChat] = useState<Message[]>([]);
   /** What's still to ask, the current question first. */
   const [queue, setQueue] = useState(missing);
+  const [looked, setLooked] = useState(missing.length === 0);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
-  const current = fields.find((f) => f.id === queue[0]);
+  const current = looked ? fields.find((f) => f.id === queue[0]) : undefined;
+  const own = !!current && asSaid.includes(current.id);
   /** A question with several choices has an answer for each. */
   const grouped = (answers: FieldAnswer[]) =>
     [...new Set(answers.map((a) => a.id))].map((id) => ({
@@ -62,16 +73,27 @@ export function Companion({
         .join(", "),
     }));
 
-  const next = useMutation({
-    mutationFn: async () => {
-      for (let n = 1; n < queue.length; n++) if (await stillEmpty(at, queue[n]!)) return queue.slice(n);
-      return [];
-    },
-    onSuccess: (rest) => {
-      setQueue(rest);
-      setChat((c) => [...c, ...rest.slice(0, 1).map(question)]);
-    },
-  });
+  /** The questions from the nth on, less those answered on the form by now. */
+  const leftFrom = async (n: number) => {
+    for (; n < queue.length; n++) if (await stillEmpty(at, queue[n]!)) return queue.slice(n);
+    return [];
+  };
+  const goOn = (rest: string[]) => {
+    setQueue(rest);
+    setChat((c) => [...c, ...rest.slice(0, 1).map(question)]);
+  };
+  const next = useMutation({ mutationFn: () => leftFrom(1), onSuccess: goOn });
+  // This may have been closed and opened again, with some answered in between.
+  useEffect(() => {
+    if (looked) return;
+    let closed = false;
+    void leftFrom(0).then((rest) => {
+      if (closed) return;
+      setLooked(true);
+      goOn(rest);
+    });
+    return () => void (closed = true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const place = useMutation({
     mutationFn: async ({ answers }: { n: number; answers: FieldAnswer[] }) => {
       const failed = await fillForm(at, answers);
@@ -93,14 +115,17 @@ export function Companion({
       helpAnswer(
         applicationId,
         current ? [current] : fields,
-        turns.slice(-20).map(({ by, text, answers }) => ({
-          by,
-          text: answers?.length
-            ? `${text}\nAnswers given: ${grouped(answers)
-                .map((a) => `${a.label}: ${a.value}`)
-                .join("\n")}`
-            : text,
-        })),
+        turns
+          .filter((t) => !t.own)
+          .slice(-20)
+          .map(({ by, text, answers }) => ({
+            by,
+            text: answers?.length
+              ? `${text}\nAnswers given: ${grouped(answers)
+                  .map((a) => `${a.label}: ${a.value}`)
+                  .join("\n")}`
+              : text,
+          })),
         ownWords,
       ),
     onSuccess: ({ reply, answers }, turns) => {
@@ -115,9 +140,17 @@ export function Companion({
       toast.error("No answer", { body: e.message });
     },
   });
-  const busy = ask.isPending || place.isPending || next.isPending;
+  const busy = !looked || ask.isPending || place.isPending || next.isPending;
   const say = (said: string) => {
     if (!said.trim() || busy) return;
+    if (current && own) {
+      const answer = answerAsSaid(current, said.trim());
+      if (!answer)
+        return void toast.error("Pick one of their options", { body: current.options?.slice(0, 8).join(", ") });
+      setChat([...chat, { by: "user", text: said.trim(), own }]);
+      setText("");
+      return place.mutate({ n: chat.length, answers: [answer] });
+    }
     const turns: Message[] = [...chat, { by: "user", text: said.trim() }];
     setChat(turns);
     setText("");
@@ -160,14 +193,13 @@ export function Companion({
       <div aria-live="polite" className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-3 text-sm">
         {ownWords && (
           <p className="rounded-lg bg-warning-soft p-3 text-warning-fg">
-            This employer doesn’t allow AI, so Njia can only help with choices here. Write the open questions, and
-            answer their promise, yourself.
+            This employer doesn’t allow AI, so Njia only asks. What you write goes in exactly as you put it.
           </p>
         )}
         {missing.length > 0 ? (
           <p className="text-fg-muted">
-            Their form needs {missing.length === 1 ? "one more answer" : `${missing.length} more answers`}. A rough one
-            is fine.
+            Their form needs {missing.length === 1 ? "one more answer" : `${missing.length} more answers`}.
+            {asSaid.length === 0 && " A rough one is fine."}
           </p>
         ) : (
           <div className="space-y-2 rounded-xl bg-surface-2 p-3.5">
@@ -190,6 +222,11 @@ export function Companion({
             )}
           >
             {m.text && <p>{m.text}</p>}
+            {m.own && m.placed && (
+              <p className="flex items-center gap-1.5 text-xs text-fg-muted">
+                <CheckCircle className="size-3.5" /> In the form
+              </p>
+            )}
             {m.answers && m.answers.length > 0 && (
               <>
                 <dl className="space-y-3 rounded-lg bg-surface-1 p-3">
@@ -218,8 +255,16 @@ export function Companion({
             Thinking…
           </p>
         )}
+        {!looked && (
+          <p role="status" className="text-fg-muted">
+            Checking what’s left…
+          </p>
+        )}
         {current && !busy && (
           <div className="flex flex-wrap items-center gap-2">
+            {own && !current.options?.length && current.kind !== "tick" && (
+              <p className="w-full text-xs text-fg-muted">Goes in exactly as you write it. No AI sees it.</p>
+            )}
             {choicesOf(current).map((o) => (
               <Chip key={o} onToggle={() => say(o)} className="h-auto min-h-8 py-1.5 text-left">
                 {o}
@@ -255,7 +300,7 @@ export function Companion({
           aria-label="What to say"
           placeholder={current ? "Your answer" : "For example: I can start in a month, and I’d rather not relocate"}
           value={text}
-          maxLength={3000}
+          maxLength={own ? current.max || 10_000 : 3000}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;

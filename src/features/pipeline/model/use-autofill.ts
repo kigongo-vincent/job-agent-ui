@@ -23,6 +23,8 @@ export type OpenQuestions = {
   ownWords: boolean;
   /** The ids of those that are required and still empty. Njia asks about them one by one. */
   missing: string[];
+  /** The ids of those among them that go in just as the user says, and never to the AI. */
+  asSaid: string[];
   /** Required and empty too, but the user must answer these on the form. */
   byHand: string[];
 };
@@ -40,11 +42,15 @@ export type FillState =
     }
   | { step: "stopped"; reason: string };
 
-/** Which of the empty questions Njia can ask about, and which only the user may answer. */
+/**
+ * Which of the empty questions Njia can ask about, and which are left on the
+ * form. `yours` are the ones the AI has no business with.
+ */
 export function split(empty: FormPage["fields"], yours: string[]) {
-  const asks = (f: FormPage["fields"][number]) => f.kind !== "file" && !yours.includes(f.id);
+  const asks = (f: FormPage["fields"][number]) => f.kind !== "file" && f.kind !== "password";
   return {
     missing: empty.filter(asks).map((f) => f.id),
+    asSaid: empty.filter((f) => asks(f) && yours.includes(f.id)).map((f) => f.id),
     byHand: empty.filter((f) => !asks(f)).map((f) => f.label),
   };
 }

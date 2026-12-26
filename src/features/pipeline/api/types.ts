@@ -131,7 +131,7 @@ export type FormPage = {
   url: string;
   title: string;
   heading: string;
-  fields: { id: string; label: string; kind?: string; value?: string; required?: boolean; options?: string[] }[];
+  fields: { id: string; label: string; kind?: string; value?: string; required?: boolean; options?: string[]; refs?: string[]; max?: number }[];
   next: string;
   submit: string;
   password: boolean;
@@ -142,7 +142,7 @@ export type FormPage = {
 };
 
 /** What goes into one field; the extension fills it in. */
-export type FieldAnswer = { id: string; kind: string; value?: string };
+export type FieldAnswer = { id: string; kind: string; value?: string; ref?: string; loose?: boolean };
 
 export type CoverLetterTone = "warm" | "formal" | "brief";
 
