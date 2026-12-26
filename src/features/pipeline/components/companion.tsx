@@ -22,7 +22,7 @@ export function Companion({
   applicationId: string;
   open: OpenQuestions;
   /** The questions that now have an answer on the form. */
-  onPlaced: (labels: string[]) => void;
+  onPlaced?: (labels: string[]) => void;
   onClose: () => void;
 }) {
   const [chat, setChat] = useState<Message[]>([]);
@@ -68,7 +68,7 @@ export function Companion({
       return { labels, failed: [...new Set(failed)].map(labelOf) };
     },
     onSuccess: ({ labels, failed }, n) => {
-      if (labels.length > 0) onPlaced(labels);
+      if (labels.length > 0) onPlaced?.(labels);
       if (failed.length > 0)
         toast.error("Not everything went in", { body: `Answer on the form: ${failed.map(brief).join(", ")}` });
       else setChat((c) => c.map((m, i) => (i === n ? { ...m, placed: true } : m)));

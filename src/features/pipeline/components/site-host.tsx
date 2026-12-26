@@ -26,7 +26,7 @@ import { closeSite, closeSiteOf, useSiteHost } from "../model/site-store";
 import { named, useAutofill, type FillState } from "../model/use-autofill";
 import { Companion } from "./companion";
 import { ExtensionNotice, ExtensionSetup } from "./extension-setup";
-import { FORM_ALLOWS, FORM_SANDBOX, PlayFrame } from "./play-frame";
+import { FORM_ALLOWS, FORM_SANDBOX, PlayFrame, PlayHelp } from "./play-frame";
 
 /** Mount once (the app shell). Anything can then call openSite(app). */
 export function SiteHost() {
@@ -35,6 +35,7 @@ export function SiteHost() {
   return (
     <>
       <PlayFrame />
+      <PlayHelp />
       <ExtensionNotice />
       <Dialog.Root open={open} onOpenChange={(o) => !o && closeSite()}>
         <Dialog.Portal>

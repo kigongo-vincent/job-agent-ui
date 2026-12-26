@@ -23,6 +23,7 @@ import { autoSends, GRACE } from "./auto-send";
 import { closeSite, lockSite, openSite } from "./site-store";
 import { draftRest, OWN_WORDS } from "./draft-rest";
 import { forgetForm, rememberForm } from "./sent";
+import type { OpenQuestions } from "./use-autofill";
 
 /**
  * Plays the applications waiting on an employer's form, one at a time: the
@@ -40,6 +41,8 @@ export type PlayItem = {
   emailed?: boolean;
   /** While paused, what the button that goes on says. */
   go?: string;
+  /** The questions on its form that Njia can help the user answer. */
+  help?: OpenQuestions;
 };
 /** What the user can tell a paused play. */
 type Choice = "continue" | "skip";
@@ -51,9 +54,11 @@ type Play = {
   frame: { id: string; url: string } | null;
   /** The user has put that form out of sight. It carries on. */
   hidden: boolean;
+  /** The user is getting help with the form it's paused on, so it stays there. */
+  helping: boolean;
 };
 
-let play: Play = { items: [], running: false, stopping: false, frame: null, hidden: false };
+let play: Play = { items: [], running: false, stopping: false, frame: null, hidden: false, helping: false };
 const subs = new Set<() => void>();
 const set = (next: Partial<Play>) => {
   play = { ...play, ...next };
@@ -97,6 +102,8 @@ export const stopPlay = () => {
 let choose: ((c: Choice) => void) | null = null;
 export const hidePlay = (hidden: boolean) => set({ hidden });
 export const continuePlay = () => choose?.("continue");
+/** Opens or closes the help with a paused form. */
+export const helpPlay = (helping: boolean) => set({ helping });
 export const skipPlay = () => choose?.("skip");
 export const clearPlay = () => !play.running && set({ items: [] });
 
@@ -136,6 +143,7 @@ export async function startPlay(
     running: true,
     stopping: false,
     hidden: false,
+    helping: false,
   });
   const warn = (e: BeforeUnloadEvent) => e.preventDefault();
   window.addEventListener("beforeunload", warn);
@@ -153,7 +161,7 @@ export async function startPlay(
       if (play.stopping) break;
       beside = null;
       const note = (text: string) => update(app.id, { note: text });
-      update(app.id, { state: "working", note: "Finding their form" });
+      update(app.id, { state: "working", note: "Finding their form", help: undefined });
       try {
         update(app.id, { note: undefined, ...(await playOne(app, send, note)) });
       } catch (e) {
@@ -164,6 +172,7 @@ export async function startPlay(
             : { state: "needs_you", note: wordsOf(e) },
         );
       }
+      update(app.id, { help: undefined });
       set({ frame: null });
       void qc.invalidateQueries({ queryKey: pipelineKeys.all });
     }
@@ -236,10 +245,12 @@ async function waitForUser(
       if (chosen() === "continue") return;
       const seen = await watchForm(at, ids);
       if (!seen) throw new NeedsYou("Their form was closed before it was sent.");
-      if (ready(seen)) return;
+      // An answer from the help may be about to change again.
+      if (!play.helping && ready(seen)) return;
     }
   } finally {
     choose = null;
+    set({ helping: false });
     update(app.id, { state: "working" });
   }
   throw new NeedsYou(note);
@@ -264,6 +275,7 @@ async function countdown(app: Application, at: FormAt, note: string) {
   let stopped = false;
   try {
     while (!stopped) {
+      if (play.helping && !chosen()) break;
       await pause(1000);
       if (went.has(app.id)) throw new Went();
       if (chosen() === "skip") throw new NeedsYou("Skipped before it was sent.");
@@ -275,7 +287,7 @@ async function countdown(app: Application, at: FormAt, note: string) {
       stopped = pages.length === 0 || pages.some((p) => p.touched === undefined || p.touched > start);
       // Pressed while the page was being looked at.
       if (chosen()) continue;
-      if (!stopped && Date.now() >= until) return;
+      if (!stopped && !play.helping && Date.now() >= until) return;
       if (!stopped) update(app.id, { note: say() });
     }
   } finally {
@@ -451,6 +463,9 @@ async function playOne(
           asked.add(key(found, f.id, f.label));
         });
         const yours = page.fields.filter((f) => f.required && !f.value && !filled.has(f.id));
+        const unsure = new Set([...yours, ...drafted].map((f) => f.id));
+        const helped = page.fields.filter((f) => f.kind !== "file" && (f.kind === "long" || unsure.has(f.id)));
+        update(app.id, { help: helped.length > 0 ? { at, fields: helped, ownWords: !!ownWords } : undefined });
         // Suggestions never go out before the user has had a chance to see them.
         const suggested = send && drafted.length > 0;
         const auto = suggested && autoSends();
@@ -505,7 +520,7 @@ async function playOne(
       continue;
     }
     if (page.next) {
-      note("Going to the next page");
+      update(app.id, { note: "Going to the next page", help: undefined });
       await pressNext(at, page.next);
       const next = await changed(at.tabId, found);
       if (!next)

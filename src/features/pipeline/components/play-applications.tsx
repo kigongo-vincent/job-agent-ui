@@ -6,6 +6,7 @@ import {
   PencilSimple,
   Play,
   Question,
+  Sparkle,
   Stop,
 } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -18,6 +19,7 @@ import { canPlay, useExtension } from "../model/extension";
 import {
   clearPlay,
   continuePlay,
+  helpPlay,
   hidePlay,
   playable,
   skipPlay,
@@ -231,7 +233,7 @@ const STATE = {
 } as const;
 
 function Row({
-  item: { app, state, note, go },
+  item: { app, state, note, go, help },
   started,
   stopping,
   onFinish,
@@ -278,7 +280,12 @@ function Row({
         )
       )}
       {state === "paused" && !stopping && (
-        <div className="flex w-full justify-end gap-2">
+        <div className="flex w-full flex-wrap justify-end gap-2">
+          {help && (
+            <Button size="sm" variant="ghost" onClick={() => helpPlay(true)} leading={<Sparkle />}>
+              Help me answer
+            </Button>
+          )}
           <Button size="sm" variant="ghost" onClick={skipPlay}>
             Skip this one
           </Button>

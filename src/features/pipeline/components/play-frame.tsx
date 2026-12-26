@@ -1,8 +1,11 @@
-import { CircleNotch, HandWaving, Minus, Stop } from "@phosphor-icons/react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { CircleNotch, HandWaving, Minus, Sparkle, Stop } from "@phosphor-icons/react";
 import { useEffect } from "react";
 import { cn } from "@/shared/lib/cn";
 import { Button, CompanyLogo } from "@/shared/ui";
-import { continuePlay, hidePlay, skipPlay, stopPlay, usePlay } from "../model/play";
+import { continuePlay, helpPlay, hidePlay, skipPlay, stopPlay, usePlay } from "../model/play";
+import type { OpenQuestions } from "../model/use-autofill";
+import { Companion } from "./companion";
 
 /** Everything a form needs, except leaving Njia's own tab. */
 export const FORM_SANDBOX =
@@ -36,14 +39,49 @@ function useKeepTyping(on: boolean) {
   }, [on]);
 }
 
+function Help({ id, help }: { id: string; help: OpenQuestions }) {
+  return (
+    <Companion
+      // A new page has new questions.
+      key={`${help.at.tabId} ${help.at.url} ${help.fields.map((f) => f.id).join()}`}
+      applicationId={id}
+      open={help}
+      onClose={() => helpPlay(false)}
+    />
+  );
+}
+
+/** The same help for a form that's open in a window of its own. */
+export function PlayHelp() {
+  const { items, frame, helping } = usePlay();
+  const item = items.find((i) => i.state === "paused");
+  if (frame || !item?.help) return null;
+  return (
+    <Dialog.Root open={helping} onOpenChange={helpPlay}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="drawer-overlay fixed inset-0 z-50 bg-overlay" />
+        <Dialog.Content
+          aria-describedby={undefined}
+          // A stray click mustn't lose the chat.
+          onInteractOutside={(e) => e.preventDefault()}
+          className="fixed inset-0 z-50 outline-none sm:left-auto sm:w-102"
+        >
+          <Dialog.Title className="sr-only">Help with {item.app.company}’s form</Dialog.Title>
+          <Help id={item.app.id} help={item.help} />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
 /** The form Njia is playing, when their site lets it show here. It lives in the app shell, so moving around Njia doesn't stop it. */
 export function PlayFrame() {
-  const { items, stopping, frame, hidden } = usePlay();
+  const { items, stopping, frame, hidden, helping } = usePlay();
   useKeepTyping(hidden && !!frame);
   const at = items.findIndex((i) => i.app.id === frame?.id);
   const item = items[at];
   if (!frame || !item) return null;
-  const { app, state, note, go } = item;
+  const { app, state, note, go, help } = item;
   const paused = state === "paused";
   return (
     // Out of sight it keeps its size, so the form still works.
@@ -101,9 +139,14 @@ export function PlayFrame() {
             )}
             <span className="min-w-0 break-words">{note ?? "Working on it"}</span>
           </p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {paused && !stopping ? (
               <>
+                {help && (
+                  <Button variant="ghost" onClick={() => helpPlay(true)} leading={<Sparkle />}>
+                    Help me answer
+                  </Button>
+                )}
                 <Button variant="ghost" onClick={skipPlay}>
                   Skip this one
                 </Button>
@@ -121,6 +164,7 @@ export function PlayFrame() {
             )}
           </div>
         </footer>
+        {paused && helping && help && <Help id={app.id} help={help} />}
       </section>
     </div>
   );
