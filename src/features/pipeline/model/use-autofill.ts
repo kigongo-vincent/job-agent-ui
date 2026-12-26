@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { answerForm } from "../api/queries";
-import { draftRest } from "./draft-rest";
+import { draftRest, OWN_WORDS } from "./draft-rest";
 import { rememberForm } from "./sent";
 import {
   fillForm,
@@ -120,7 +120,7 @@ export function useAutofill(id: string, allowed: boolean) {
         running.current = true;
 
         show({ step: "answering" });
-        const { answers, left } = await answerForm(id, found.page);
+        const { answers, left, ownWords } = await answerForm(id, found.page);
         if (!alive.current) return;
         show({ step: "filling" });
         const failed = await fillForm(found.at, answers);
@@ -132,8 +132,8 @@ export function useAutofill(id: string, allowed: boolean) {
         rememberForm(found.at, id);
         const filled = new Set(answers.map((a) => a.id).filter((a) => !failed.includes(a)));
         show({ step: "drafting" });
-        let problem: string | undefined;
-        const wrote = await draftRest(id, found.at, filled).catch((e: unknown) => {
+        let problem = ownWords ? OWN_WORDS : undefined;
+        const wrote = await draftRest(id, found.at, filled, ownWords).catch((e: unknown) => {
           problem = e instanceof Error ? e.message : "That didn’t work.";
           return [];
         });

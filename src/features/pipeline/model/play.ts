@@ -21,7 +21,7 @@ import {
 import { toast } from "@/shared/lib/toast";
 import { autoSends, GRACE } from "./auto-send";
 import { closeSite, lockSite, openSite } from "./site-store";
-import { draftRest } from "./draft-rest";
+import { draftRest, OWN_WORDS } from "./draft-rest";
 import { forgetForm, rememberForm } from "./sent";
 
 /**
@@ -433,15 +433,15 @@ async function playOne(
     if (fresh.length > 0) {
       fresh.forEach((f) => asked.add(key(found, f.id, f.label)));
       note("Writing your answers");
-      const { answers } = await answerForm(app.id, page);
+      const { answers, ownWords } = await answerForm(app.id, page);
       note("Filling it in");
       const failed = await fillForm(at, answers);
       if (failed) {
         rememberForm(at, app.id);
         const filled = new Set(answers.map((a) => a.id).filter((id) => !failed.includes(id)));
         note("Writing the rest");
-        let trouble = "";
-        const drafted = await draftRest(app.id, at, filled).catch((e: unknown) => {
+        let trouble = ownWords ? `${OWN_WORDS} ` : "";
+        const drafted = await draftRest(app.id, at, filled, ownWords).catch((e: unknown) => {
           trouble = `${wordsOf(e)} `;
           return [];
         });

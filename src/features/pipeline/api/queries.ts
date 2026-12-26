@@ -277,11 +277,12 @@ export const useSuggestions = (id: string) => {
 };
 
 /** Answers for a page of their form. The linked AI may be asked, so it can take a while.
- * With auto it drafts what the profile doesn't settle. The user must check those. */
-export const answerForm = (id: string, page: FormPage, auto = false) =>
-  http.post<{ answers: FieldAnswer[]; left: string[] }>(
+ * With auto it drafts what the profile doesn't settle. The user must check those.
+ * `ownWords` says the form bans AI, so none is used. */
+export const answerForm = (id: string, page: FormPage, auto = false, ownWords = false) =>
+  http.post<{ answers: FieldAnswer[]; left: string[]; ownWords?: boolean }>(
     `/applications/${id}/form-answers`,
-    { ...page, auto },
+    { ...page, auto, ownWords },
     { timeoutMs: 100_000 },
   );
 

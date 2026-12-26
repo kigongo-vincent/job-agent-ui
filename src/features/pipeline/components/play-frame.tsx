@@ -8,6 +8,9 @@ import { continuePlay, hidePlay, skipPlay, stopPlay, usePlay } from "../model/pl
 export const FORM_SANDBOX =
   "allow-forms allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals";
 
+/** Without the focus, the lists on a form don't open for Njia. An advert may lead to another site, so any may have it. */
+export const FORM_ALLOWS = "clipboard-write; focus-without-user-activation *";
+
 const EDITABLE = "input, textarea, select, [contenteditable=true]";
 
 /** Filling in a form takes the cursor. While it's out of sight, whoever is typing in Njia gets it straight back. */
@@ -74,7 +77,7 @@ export function PlayFrame() {
           title={`${app.company}’s application form`}
           src={frame.url}
           sandbox={FORM_SANDBOX}
-          allow="clipboard-write"
+          allow={FORM_ALLOWS}
           referrerPolicy="strict-origin-when-cross-origin"
           className="min-h-0 w-full flex-1"
         />

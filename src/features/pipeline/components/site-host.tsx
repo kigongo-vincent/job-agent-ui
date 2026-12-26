@@ -24,7 +24,7 @@ import { forgetForm, formOn } from "../model/sent";
 import { closeSite, closeSiteOf, useSiteHost } from "../model/site-store";
 import { named, useAutofill, type FillState } from "../model/use-autofill";
 import { ExtensionNotice, ExtensionSetup } from "./extension-setup";
-import { FORM_SANDBOX, PlayFrame } from "./play-frame";
+import { FORM_ALLOWS, FORM_SANDBOX, PlayFrame } from "./play-frame";
 
 /** Mount once (the app shell). Anything can then call openSite(app). */
 export function SiteHost() {
@@ -234,7 +234,7 @@ function Site({ app, byHand }: { app: Application; byHand: boolean }) {
                   loaded();
                 }}
                 sandbox={FORM_SANDBOX}
-                allow="clipboard-write"
+                allow={FORM_ALLOWS}
                 referrerPolicy="strict-origin-when-cross-origin"
                 className="size-full"
               />
