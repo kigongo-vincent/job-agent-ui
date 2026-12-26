@@ -5,6 +5,7 @@ import {
   CopySimple,
   DownloadSimple,
   MagicWand,
+  Sparkle,
   WarningCircle,
   X,
 } from "@phosphor-icons/react";
@@ -23,6 +24,7 @@ import { playable, playOnly, sentByUser } from "../model/play";
 import { forgetForm, formOn } from "../model/sent";
 import { closeSite, closeSiteOf, useSiteHost } from "../model/site-store";
 import { named, useAutofill, type FillState } from "../model/use-autofill";
+import { Companion } from "./companion";
 import { ExtensionNotice, ExtensionSetup } from "./extension-setup";
 import { FORM_ALLOWS, FORM_SANDBOX, PlayFrame } from "./play-frame";
 
@@ -79,14 +81,21 @@ const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 /** Their form beside your answers when their site allows it, or else a small window that opens it in a tab. */
 function Site({ app, byHand }: { app: Application; byHand: boolean }) {
   const { data, error, isPending } = useFormPage(app.id);
-  const { on, state, fill, loaded } = useAutofill(app.id, !!data?.fillable);
+  const { on, state, open, settle, fill, loaded } = useAutofill(app.id, !!data?.fillable);
   const [tab, setTab] = useState<"form" | "answers">("form");
   const [opened, setOpened] = useState(false);
+  const [helping, setHelping] = useState(false);
   const [landed, setLanded] = useState(false);
   const [setup, setSetup] = useState(false);
   const framed = !!data?.framed && !data.maybeSent;
 
-  useEffect(() => tellResult(state), [state]);
+  // Answering a question with help changes what's left, but isn't news.
+  const told = state.step === "done" ? state.wrote : state;
+  const latest = useRef(state);
+  useEffect(() => {
+    latest.current = state;
+  }, [state]);
+  useEffect(() => tellResult(latest.current), [told]);
 
   // The extension announces itself as soon as it's added.
   const adding = setup && on;
@@ -290,6 +299,17 @@ function Site({ app, byHand }: { app: Application; byHand: boolean }) {
           ready={framed || opened}
           state={state}
           fill={onFill}
+          onHelp={open && open.fields.length > 0 ? () => setHelping(true) : undefined}
+        />
+      )}
+      {/* A new page has new questions, so it starts afresh. */}
+      {helping && open && (
+        <Companion
+          key={`${open.at.tabId} ${open.at.url}`}
+          applicationId={app.id}
+          open={open}
+          onPlaced={settle}
+          onClose={() => setHelping(false)}
         />
       )}
       <ExtensionSetup open={setup && !on} onOpenChange={setSetup} />
@@ -600,6 +620,7 @@ function Footer({
   ready,
   state,
   fill,
+  onHelp,
 }: {
   app: Application;
   canFill: boolean;
@@ -607,6 +628,8 @@ function Footer({
   ready: boolean;
   state: FillState;
   fill: () => void;
+  /** Set once there are questions to help with. */
+  onHelp?: () => void;
 }) {
   const send = useSendDraft();
   const onApplied = () =>
@@ -624,12 +647,17 @@ function Footer({
       },
     );
   return (
-    <footer className="flex shrink-0 items-center justify-end gap-3 px-4 py-3 sm:py-4 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:[&>button]:flex-1 sm:px-6">
+    <footer className="flex shrink-0 flex-wrap items-center justify-end gap-3 px-4 py-3 sm:py-4 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:[&>button]:flex-1 sm:px-6">
       <p className="flex-1 text-xs text-fg-muted max-sm:hidden">
         {state.step === "done" && seesSent()
           ? "Press send on their form. Njia notices when it’s sent."
           : "Press send on their form, then tell Njia."}
       </p>
+      {onHelp && (
+        <Button variant="ghost" onClick={onHelp} leading={<Sparkle />}>
+          Help me answer
+        </Button>
+      )}
       {canFill && (
         <Button
           variant="secondary"

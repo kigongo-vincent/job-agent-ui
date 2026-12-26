@@ -286,6 +286,20 @@ export const answerForm = (id: string, page: FormPage, auto = false, ownWords = 
     { timeoutMs: 100_000 },
   );
 
+export type AnswerTurn = { by: "user" | "njia"; text: string };
+/** Answers the questions left on their form from what the user says. Nothing is saved. */
+export const helpAnswer = (
+  id: string,
+  fields: FormPage["fields"],
+  chat: AnswerTurn[],
+  ownWords: boolean,
+) =>
+  http.post<{ reply: string; answers: FieldAnswer[] }>(
+    `/applications/${id}/answer-help`,
+    { fields, chat, ownWords },
+    { timeoutMs: 100_000 },
+  );
+
 /** Keeps what was in their form, so the next one doesn't ask again. */
 export const keepSentAnswers = (
   id: string,

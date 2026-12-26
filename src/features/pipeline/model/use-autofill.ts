@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { answerForm } from "../api/queries";
+import type { FormPage } from "../api/types";
 import { draftRest, OWN_WORDS } from "./draft-rest";
 import { rememberForm } from "./sent";
 import {
@@ -13,6 +14,14 @@ import {
   type FormAt,
   type PanelStatus,
 } from "./extension";
+
+/** The questions Njia left on the form or only suggested, and those in words, for the user to get help with. */
+export type OpenQuestions = {
+  at: FormAt;
+  fields: FormPage["fields"];
+  /** Their form bans AI. */
+  ownWords: boolean;
+};
 
 export type FillState =
   | { step: "idle" | "reading" | "answering" | "filling" | "drafting" }
@@ -70,6 +79,7 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export function useAutofill(id: string, allowed: boolean) {
   const on = useExtension() && allowed;
   const [state, setState] = useState<FillState>({ step: "idle" });
+  const [open, setOpen] = useState<OpenQuestions | null>(null);
   const running = useRef(false);
   const alive = useRef(true);
   const latest = useRef(0);
@@ -140,6 +150,15 @@ export function useAutofill(id: string, allowed: boolean) {
         const drafted = new Set(wrote.map((f) => f.id));
         const missed = found.page.fields.filter((f) => f.required && failed.includes(f.id));
         const settled = new Set(wrote.map((f) => f.label));
+        const unsure = new Set([...left, ...missed.map((f) => f.label), ...settled]);
+        if (alive.current)
+          setOpen({
+            at: found.at,
+            fields: found.page.fields.filter(
+              (f) => f.kind !== "file" && (f.kind === "long" || unsure.has(f.label)),
+            ),
+            ownWords: !!ownWords,
+          });
         show({
           step: "done",
           filled: filled.size + drafted.size,
@@ -177,6 +196,12 @@ export function useAutofill(id: string, allowed: boolean) {
   return {
     on,
     state,
+    open,
+    /** The user has answered these with Njia's help. */
+    settle: (labels: string[]) =>
+      setState((s) =>
+        s.step === "done" ? { ...s, left: s.left.filter((l) => !labels.includes(l)) } : s,
+      ),
     fill: () => void run(false),
     loaded: () => {
       if (!on) return;
