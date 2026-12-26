@@ -127,6 +127,23 @@ globalThis.njiaPage = // Runs inside the employer's page. Every call evaluates t
     const list = document.getElementById(el.getAttribute('aria-controls') || el.getAttribute('aria-owns') || '') || document
     return [...list.querySelectorAll('[role=option]')].filter(shown)
   }
+  // What has been chosen in a list, which its input itself doesn't hold.
+  const chosenIn = (el) => {
+    const box = el.closest('[class*=control]')
+    return box ? clean([...box.querySelectorAll('[class*=singleValue], [class*=single-value], [class*=multiValue], [class*=multi-value]')].filter((v, _, all) => !all.some((o) => o !== v && o.contains(v))).map(textOf).join(', ')) : ''
+  }
+  // Leaves a field so its page notices, and checks it again. A page without the
+  // focus never hears of a blur, so its "please select" would stay.
+  const leave = (el) => {
+    let heard = false
+    const hear = () => (heard = true)
+    el.addEventListener('focusout', hear)
+    el.blur()
+    el.removeEventListener('focusout', hear)
+    if (heard) return
+    el.dispatchEvent(new FocusEvent('blur'))
+    el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+  }
   const openCombo = async (el) => {
     const box = el.closest('[class*=control]') || el
     el.focus()
@@ -144,6 +161,7 @@ globalThis.njiaPage = // Runs inside the employer's page. Every call evaluates t
   }
   const closeCombo = async (el) => {
     el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }))
+    // Only looking mustn't make the page complain that it's empty, so no more than it takes.
     el.blur()
     await wait(30)
     // A page without the focus never hears of the blur, so its list stays open.
@@ -192,12 +210,10 @@ globalThis.njiaPage = // Runs inside the employer's page. Every call evaluates t
         field.options = real.map((o) => clean(o.text))
         field.value = clean([...el.selectedOptions].map((o) => o.text).join(', '))
         // Without a blank option, the first one is only the browser's default.
-        if (!real.some((o) => o.selected) || (el.selectedIndex === 0 && !el.options[0].defaultSelected)) field.value = ''
+        if (!real.some((o) => o.selected) || (el.selectedIndex === 0 && !el.options[0].defaultSelected && !el.dataset.njiaChose)) field.value = ''
       } else if (isCombo(el)) {
         field.kind = 'combo'
-        const chosen = el.closest('[class*=control]')
-        const value = chosen && chosen.querySelector('[class*=singleValue], [class*=single-value]')
-        field.value = value ? textOf(value) : clean(el.value)
+        field.value = chosenIn(el) || clean(el.value)
         if (!field.value && !quiet) {
           field.options = (await openCombo(el)).map(textOf).filter(Boolean).slice(0, 60)
           await closeCombo(el)
@@ -303,14 +319,17 @@ globalThis.njiaPage = // Runs inside the employer's page. Every call evaluates t
   const given = async () =>
     (await fieldsIn(scope(), true)).filter((f) => f.value && !['file', 'password'].includes(f.kind)).map(({ label, kind, value }) => ({ label, kind, value: value.slice(0, 5000) }))
 
-  const put = (el, value) => {
+  const type = (el, value) => {
     const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype
     el.focus()
     // React keeps its own copy of the value, so go through the native setter.
     Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value)
     el.dispatchEvent(new Event('input', { bubbles: true }))
     el.dispatchEvent(new Event('change', { bubbles: true }))
-    el.blur()
+  }
+  const put = (el, value) => {
+    type(el, value)
+    leave(el)
   }
   const same = (a, b) => clean(a).toLowerCase() === clean(b).toLowerCase()
   const tick = (el, on = true) => {
@@ -341,7 +360,10 @@ globalThis.njiaPage = // Runs inside the employer's page. Every call evaluates t
           ok = !el.isConnected || el.files.length > 0 || document.body.innerText.includes(a.file.name)
         } else if (a.kind === 'choice' && el.tagName === 'SELECT') {
           const option = [...el.options].find((o) => same(o.text, a.value))
-          if (option) put(el, option.value)
+          if (option) {
+            el.dataset.njiaChose = '1'
+            put(el, option.value)
+          }
           ok = !!option && el.value === option.value
         } else if (a.kind === 'choice') {
           const at = find(a.ref)
@@ -356,8 +378,8 @@ globalThis.njiaPage = // Runs inside the employer's page. Every call evaluates t
           let options = await openCombo(el)
           let match = options.find((o) => same(textOf(o), a.value))
           if (!match) {
-            put(el, a.value)
-            el.focus()
+            // Leaving it now would clear what was typed and close the list.
+            type(el, a.value)
             for (let i = 0; i < 25 && !match; i++) {
               await wait(100)
               options = optionsShown(el)
@@ -365,9 +387,17 @@ globalThis.njiaPage = // Runs inside the employer's page. Every call evaluates t
             }
           }
           if (match) {
+            const typed = clean(el.value)
+            const text = textOf(match)
             match.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
             match.click()
-            ok = true
+            const took = () => !!chosenIn(el) || (!!clean(el.value) && (same(el.value, text) || clean(el.value) !== typed))
+            for (let i = 0; i < 12 && !took(); i++) await wait(50)
+            ok = took()
+            // The page checks the field as it's left, so let the choice settle first.
+            await wait(30)
+            if (ok) leave(el)
+            else await closeCombo(el)
           } else await closeCombo(el)
         } else {
           put(el, a.value)
@@ -399,8 +429,7 @@ globalThis.njiaPage = // Runs inside the employer's page. Every call evaluates t
     if (kind === 'radio' || kind === 'checkbox') return !(el.checked || (el.name && [...document.getElementsByName(el.name)].some((o) => o.checked)))
     if (el.getAttribute('aria-checked') !== null) return el.getAttribute('aria-checked') !== 'true'
     if (kind === 'file') return el.files.length === 0
-    const box = isCombo(el) && el.closest('[class*=control]')
-    return !clean(el.value) && !(box && box.querySelector('[class*=singleValue], [class*=single-value], [class*=multiValue], [class*=multi-value]'))
+    return !clean(el.value) && !(isCombo(el) && chosenIn(el))
   }
 
   // What the page says now. It opens and focuses nothing, so it's safe while
