@@ -36,9 +36,11 @@ export type PlayItem = {
   emailed?: boolean;
   /** While paused, what the button that goes on says. */
   go?: string;
+  /** While paused, Njia can draft what's missing for the user to check. */
+  canAuto?: boolean;
 };
 /** What the user can tell a paused play. */
-type Choice = "continue" | "skip";
+type Choice = "continue" | "skip" | "auto";
 type Play = {
   items: PlayItem[];
   running: boolean;
@@ -94,6 +96,8 @@ let choose: ((c: Choice) => void) | null = null;
 export const hidePlay = (hidden: boolean) => set({ hidden });
 export const continuePlay = () => choose?.("continue");
 export const skipPlay = () => choose?.("skip");
+/** Drafts the answers it stopped for. The user checks them, then continues. */
+export const autoPlay = () => choose?.("auto");
 export const clearPlay = () => !play.running && set({ items: [] });
 
 /** Web forms with nothing missing. Emails go out on their own way. */
@@ -180,8 +184,9 @@ async function waitForUser(
   ready: (seen: Glimpse[]) => boolean,
   ids: string[] = [],
   go?: string,
+  auto?: () => Promise<string>,
 ) {
-  update(app.id, { state: "paused", note, go });
+  update(app.id, { state: "paused", note, go, canAuto: !!auto });
   set({ hidden: false });
   let choice: Choice | null = null;
   choose = (c) => (choice = c);
@@ -192,13 +197,22 @@ async function waitForUser(
       await pause(1500);
       if (chosen() === "skip") throw new NeedsYou(`Skipped. ${note}`);
       if (chosen() === "continue") return;
+      if (chosen() === "auto" && auto) {
+        choice = null;
+        update(app.id, { note: "Writing your answers", canAuto: false });
+        const said = await auto().catch((e: unknown) => wordsOf(e));
+        update(app.id, { note: said });
+        // What Njia wrote only counts once the user has said so.
+        ready = () => false;
+        continue;
+      }
       const seen = await watchForm(at, ids);
       if (!seen) throw new NeedsYou("Their form was closed before it was sent.");
       if (ready(seen)) return;
     }
   } finally {
     choose = null;
-    update(app.id, { state: "working" });
+    update(app.id, { state: "working", canAuto: false });
   }
   throw new NeedsYou(note);
 }
@@ -361,6 +375,8 @@ async function playOne(
               return pages.length > 0 && pages.every((p) => p.blank === 0 && !p.typing);
             },
             yours.map((f) => f.id),
+            undefined,
+            () => draftFor(app.id, at, yours.map((f) => f.id)),
           );
       }
       // An answer can bring up more questions, and some buttons only show then.
@@ -445,6 +461,24 @@ async function playOne(
     found = await reach(app, root, false);
   }
   throw new NeedsYou("Their form goes on longer than expected.");
+}
+
+/** Drafts the answers that were left with the user, into the form, and says which to check. */
+async function draftFor(id: string, at: FormAt, ids: string[]) {
+  const now = await readForm({ tabId: at.tabId });
+  const fields = now?.page.fields.filter((f) => ids.includes(f.id) && !f.value) ?? [];
+  if (!now || fields.length === 0) return "It’s all filled in. Check it, then press Continue.";
+  const { answers } = await answerForm(id, { ...now.page, fields }, true);
+  const failed = (await fillForm(now.at, answers)) ?? answers.map((a) => a.id);
+  const done = fields.filter((f) => answers.some((a) => a.id === f.id) && !failed.includes(f.id));
+  const left = fields.filter((f) => !done.includes(f));
+  return [
+    done.length > 0 && `Njia wrote: ${list(done.map((f) => f.label))}. Check ${done.length === 1 ? "it" : "them"} on the form.`,
+    left.length > 0 && `Still yours: ${list(left.map((f) => f.label))}.`,
+    "Then press Continue.",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** Reads the form again, finding it anew if the page has moved on. */

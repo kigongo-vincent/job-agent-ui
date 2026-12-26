@@ -5,6 +5,7 @@ import {
   CopySimple,
   DownloadSimple,
   MagicWand,
+  Sparkle,
   WarningCircle,
   X,
 } from "@phosphor-icons/react";
@@ -44,7 +45,7 @@ const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 /** Their form beside your answers when their site allows it, or else a small window that opens it in a tab. */
 function Site({ app }: { app: Application }) {
   const { data, error, isPending } = useFormPage(app.id);
-  const { on, state, fill, loaded } = useAutofill(app.id, !!data?.fillable);
+  const { on, state, fill, auto, loaded } = useAutofill(app.id, !!data?.fillable);
   const [tab, setTab] = useState<"form" | "answers">("form");
   const [opened, setOpened] = useState(false);
   const [setup, setSetup] = useState(false);
@@ -164,7 +165,7 @@ function Site({ app }: { app: Application }) {
             <div
               className={cn("px-4 pb-3 lg:hidden", tab !== "form" && "hidden")}
             >
-              <Progress state={state} />
+              <Progress state={state} onAuto={auto} />
             </div>
           )}
           <div className="flex min-h-0 flex-1 lg:gap-2 lg:px-2">
@@ -191,7 +192,7 @@ function Site({ app }: { app: Application }) {
                 tab !== "answers" && "max-lg:hidden",
               )}
             >
-              {on && <Progress state={state} />}
+              {on && <Progress state={state} onAuto={auto} />}
               <Answers page={data} />
             </aside>
           </div>
@@ -204,7 +205,7 @@ function Site({ app }: { app: Application }) {
             onOpen={() => setOpened(true)}
             onFill={onFill}
           />
-          {on && <Progress state={state} />}
+          {on && <Progress state={state} onAuto={auto} />}
           <Answers page={data} wide />
         </div>
       )}
@@ -332,7 +333,7 @@ const BUSY = {
 const isBusy = (s: FillState): s is { step: keyof typeof BUSY } =>
   s.step in BUSY;
 
-function Progress({ state }: { state: FillState }) {
+function Progress({ state, onAuto }: { state: FillState; onAuto: () => void }) {
   if (state.step === "idle") return null;
   if (isBusy(state))
     return (
@@ -365,9 +366,19 @@ function Progress({ state }: { state: FillState }) {
         {state.filled === 1 ? "1 answer" : `${state.filled} answers`} filled in.
         Check them before you send.
       </p>
+      {!!state.wrote?.length && (
+        <p className="break-words text-fg-muted">
+          Written by Auto, so check these first: {state.wrote.join(", ")}
+        </p>
+      )}
       {state.left.length > 0 && (
         <>
-          <p className="text-fg-muted">Only you can answer:</p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-fg-muted">Still empty:</p>
+            <Button size="sm" variant="secondary" leading={<Sparkle />} onClick={onAuto}>
+              Auto
+            </Button>
+          </div>
           <ul className="space-y-1">
             {state.left.map((l) => (
               <li key={l} className="flex gap-2 text-warning-fg">

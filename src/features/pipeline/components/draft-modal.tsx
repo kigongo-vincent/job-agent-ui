@@ -52,12 +52,19 @@ import type {
   Application,
   CoverLetter,
   Draft,
-  DraftQuestion,
   DraftUpdate,
 } from "../api/types";
 import { formBusy, formMaybeSent, formRead } from "../model/form";
 import { openSite } from "../model/site-store";
 import { CoverLetterPanel } from "./cover-letter-panel";
+
+/** Puts lines into the message, above its sign-off. */
+function addTo(message: string, lines: string) {
+  const at = message.lastIndexOf("\n\nKind regards");
+  return at < 0
+    ? `${message.trimEnd()}\n\n${lines}`
+    : `${message.slice(0, at)}\n\n${lines}${message.slice(at)}`;
+}
 
 const CHANNEL = {
   email: "Sent by email from your Gmail",
@@ -140,11 +147,12 @@ function Body({
   const auto = useAutoAnswer(app.id);
   /** What Auto filled in, until the user changes it. */
   const [suggested, setSuggested] = useState<Record<string, string>>({});
-  // What an advert asks you to confirm is yours to settle.
-  const canAuto = (q: DraftQuestion) => !q.id.startsWith("ask-");
+  const [guessed, setGuessed] = useState<string[]>([]);
   const onAuto = (ids: string[]) =>
     auto.mutate(ids, {
-      onSuccess: ({ answers: found }) => {
+      onSuccess: ({ answers: found, guesses, message: extra }) => {
+        if (extra) setMessage((now) => addTo(now, extra));
+        setGuessed((now) => [...now, ...guesses]);
         // Anything typed meanwhile stays.
         setAnswers((now) => ({
           ...now,
@@ -160,7 +168,7 @@ function Body({
               ? "This one needs you"
               : `${left} still ${left === 1 ? "needs" : "need"} you`,
             {
-              body: "Njia doesn’t guess what your profile doesn’t say. Personal ones can be answered once in Profile, under Form answers.",
+              body: "Njia can’t write things like ID numbers, links or referees for you.",
             },
           );
       },
@@ -191,7 +199,7 @@ function Body({
     (q) => q.required && !answers[q.id]?.trim(),
   );
   const blank = draft.questions.filter(
-    (q) => canAuto(q) && !answers[q.id]?.trim(),
+    (q) => !answers[q.id]?.trim(),
   );
   const openDocs = draft.documents.filter((d) => d.required && !attached[d.id]);
   const total =
@@ -424,7 +432,7 @@ function Body({
           title="Questions"
           sub={
             byEmail
-              ? "Only you can settle these."
+              ? "Press Auto and Njia writes them for you to check."
               : draft.questions.some((q) => q.by === "ai")
                 ? "Answer what’s missing, and check what AI wrote."
                 : "From their form. Your answers are kept for next time."
@@ -433,7 +441,7 @@ function Body({
           {blank.length > 1 && (
             <div className="flex items-center justify-between gap-3">
               <p className="text-sm text-fg-muted">
-                Let Njia answer the {blank.length} empty ones, then check them.
+                Let Njia answer all {blank.length}, then check them.
               </p>
               <Button
                 size="sm"
@@ -465,7 +473,13 @@ function Body({
                   </p>
                 )}
                 {!!suggested[q.id] && answers[q.id] === suggested[q.id] && (
-                  <Badge className="mb-2">Filled in by Auto. Check it.</Badge>
+                  <Badge className="mb-2">
+                    {q.id.startsWith("ask-")
+                      ? "Settled by Auto. Check your message below."
+                      : guessed.includes(q.id)
+                        ? "Auto’s suggestion. Check it’s right for you."
+                        : "From your profile and earlier answers. Check it."}
+                  </Badge>
                 )}
                 {q.by === "ai" && answers[q.id] === q.answer && (
                   <Badge className="mb-2">
@@ -522,7 +536,7 @@ function Body({
                     />
                   )}
                 </Field>
-                {canAuto(q) && !answers[q.id]?.trim() && (
+                {!answers[q.id]?.trim() && (
                   <div className="mt-2 flex justify-end">
                     <Button
                       size="sm"

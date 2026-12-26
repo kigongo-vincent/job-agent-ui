@@ -6,6 +6,7 @@ import {
   PencilSimple,
   Play,
   Question,
+  Sparkle,
   Stop,
 } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -15,6 +16,7 @@ import { Button, CompanyLogo, Modal, Switch } from "@/shared/ui";
 import type { Application } from "../api/types";
 import { canPlay, useExtension } from "../model/extension";
 import {
+  autoPlay,
   clearPlay,
   continuePlay,
   hidePlay,
@@ -210,7 +212,7 @@ const STATE = {
 } as const;
 
 function Row({
-  item: { app, state, note, go },
+  item: { app, state, note, go, canAuto },
   started,
   stopping,
   onFinish,
@@ -261,6 +263,11 @@ function Row({
           <Button size="sm" variant="ghost" onClick={skipPlay}>
             Skip this one
           </Button>
+          {canAuto && (
+              <Button size="sm" variant="secondary" leading={<Sparkle />} onClick={autoPlay}>
+                Auto
+              </Button>
+            )}
           <Button size="sm" onClick={continuePlay}>
             {go ?? "Continue"}
           </Button>

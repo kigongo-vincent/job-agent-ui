@@ -1,8 +1,8 @@
-import { CircleNotch, HandWaving, Minus, Stop } from "@phosphor-icons/react";
+import { CircleNotch, HandWaving, Minus, Sparkle, Stop } from "@phosphor-icons/react";
 import { useEffect } from "react";
 import { cn } from "@/shared/lib/cn";
 import { Button, CompanyLogo } from "@/shared/ui";
-import { continuePlay, hidePlay, skipPlay, stopPlay, usePlay } from "../model/play";
+import { autoPlay, continuePlay, hidePlay, skipPlay, stopPlay, usePlay } from "../model/play";
 
 /** Everything a form needs, except leaving Njia's own tab. */
 export const FORM_SANDBOX =
@@ -40,7 +40,7 @@ export function PlayFrame() {
   const at = items.findIndex((i) => i.app.id === frame?.id);
   const item = items[at];
   if (!frame || !item) return null;
-  const { app, state, note, go } = item;
+  const { app, state, note, go, canAuto } = item;
   const paused = state === "paused";
   return (
     // Out of sight it keeps its size, so the form still works.
@@ -104,6 +104,11 @@ export function PlayFrame() {
                 <Button variant="ghost" onClick={skipPlay}>
                   Skip this one
                 </Button>
+            {canAuto && (
+              <Button variant="secondary" leading={<Sparkle />} onClick={autoPlay}>
+                Auto
+              </Button>
+            )}
                 <Button onClick={continuePlay}>{go ?? "Continue"}</Button>
               </>
             ) : (

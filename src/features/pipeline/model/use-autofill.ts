@@ -13,7 +13,8 @@ import {
 
 export type FillState =
   | { step: "idle" | "reading" | "answering" | "filling" }
-  | { step: "done"; filled: number; left: string[] }
+  /** `wrote` is what Auto drafted, for the user to check. */
+  | { step: "done"; filled: number; left: string[]; wrote?: string[] }
   | { step: "stopped"; reason: string };
 
 /** What the panel on the employer's page says. */
@@ -23,7 +24,7 @@ function panelOf(s: FillState): PanelStatus {
     return {
       state: "done",
       text: `${s.filled === 1 ? "1 answer" : `${s.filled} answers`} filled in. ${
-        s.left.length ? `Only you can answer: ${s.left.slice(0, 3).join(", ")}${s.left.length > 3 ? "…" : ""}. ` : ""
+        s.left.length ? `Still empty: ${s.left.slice(0, 3).join(", ")}${s.left.length > 3 ? "…" : ""}. ` : ""
       }Check them, then send it.`,
     };
   return {
@@ -50,14 +51,15 @@ export function useAutofill(id: string, allowed: boolean) {
   const alive = useRef(true);
   const latest = useRef(0);
   const done = useRef(new Set<string>());
+  const where = useRef<FormAt | undefined>(undefined);
 
   const run = useCallback(
-    async (byItself: boolean, where?: FormAt) => {
+    async (byItself: boolean, from?: FormAt) => {
       if (running.current) return;
       // Looking for a form can be overtaken, by the button or by a new page; filling can't.
       const turn = ++latest.current;
       const overtaken = () => turn !== latest.current || !alive.current;
-      let tab = where;
+      let tab = from;
       const show = (s: FillState) => {
         if (!alive.current) return;
         setState(s);
@@ -69,13 +71,14 @@ export function useAutofill(id: string, allowed: boolean) {
       try {
         if (!byItself) show({ step: "reading" });
         // Many sites draw their form a moment after the page loads.
-        let found = await readForm(where);
+        let found = await readForm(from);
         for (let n = 0; byItself && !found && n < 3 && !overtaken(); n++) {
           await pause(1200);
-          if (!overtaken()) found = await readForm(where);
+          if (!overtaken()) found = await readForm(from);
         }
         if (overtaken()) return;
         tab = found?.at ?? tab;
+        where.current = tab;
         if (!found && byItself && tab)
           tellForm(tab, {
             state: "done",
@@ -122,6 +125,42 @@ export function useAutofill(id: string, allowed: boolean) {
     [id],
   );
 
+  /** Drafts the answers that were left with the user, who checks them on the form. */
+  const auto = useCallback(async () => {
+    if (running.current || state.step !== "done") return;
+    const before = state;
+    running.current = true;
+    let tab = where.current;
+    const show = (s: FillState) => {
+      if (!alive.current) return;
+      setState(s);
+      if (tab) tellForm(tab, panelOf(s));
+    };
+    try {
+      show({ step: "answering" });
+      const found = await readForm(tab && { tabId: tab.tabId });
+      if (!found) return show({ step: "stopped", reason: "The page changed. Try again." });
+      tab = found.at;
+      const fields = found.page.fields.filter((f) => !f.value && before.left.includes(f.label));
+      const { answers } = await answerForm(id, { ...found.page, fields }, true);
+      show({ step: "filling" });
+      const failed = (await fillForm(found.at, answers)) ?? answers.map((a) => a.id);
+      const wrote = fields
+        .filter((f) => answers.some((a) => a.id === f.id) && !failed.includes(f.id))
+        .map((f) => f.label);
+      show({
+        step: "done",
+        filled: before.filled + wrote.length,
+        left: fields.map((f) => f.label).filter((l) => !wrote.includes(l)),
+        wrote: [...(before.wrote ?? []), ...wrote],
+      });
+    } catch (e) {
+      show({ step: "stopped", reason: e instanceof Error ? e.message : "That didn’t work." });
+    } finally {
+      running.current = false;
+    }
+  }, [id, state]);
+
   useEffect(() => {
     alive.current = true;
     return () => void (alive.current = false);
@@ -140,6 +179,7 @@ export function useAutofill(id: string, allowed: boolean) {
     on,
     state,
     fill: () => void run(false),
+    auto: () => void auto(),
     loaded: () => void (on && run(true)),
   };
 }
