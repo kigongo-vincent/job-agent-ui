@@ -12,8 +12,12 @@ import type { OpenQuestions } from "../model/use-autofill";
 type Message = AnswerTurn & {
   answers?: FieldAnswer[];
   placed?: boolean;
-  /** Never sent to the AI. */ own?: boolean;
-  /** Asked of the web, or found there. */ search?: boolean;
+  /** Never sent to the AI. */
+  own?: boolean;
+  /** Asked of the web, or found there. */
+  search?: boolean;
+  /** The question it answers. */
+  about?: string;
 };
 const brief = (label: string) => (label.length > 90 ? `${label.slice(0, 88).trimEnd()}…` : label);
 
@@ -163,7 +167,7 @@ export function Companion({
           .map(({ by, text }) => ({ by, text })),
       ),
     onSuccess: ({ found }, asked) => {
-      const turns: Message[] = [...asked, { by: "njia", text: found, own, search: true }];
+      const turns: Message[] = [...asked, { by: "njia", text: found, own, search: true, about: current?.id }];
       setChat(turns);
       // Theirs to write when AI has no business with it.
       if (!own) ask.mutate(turns);
@@ -192,7 +196,7 @@ export function Companion({
       const answer = answerAsSaid(current, said.trim());
       if (!answer)
         return void toast.error("Pick one of their options", { body: current.options?.slice(0, 8).join(", ") });
-      setChat([...chat, { by: "user", text: said.trim(), own }]);
+      setChat([...chat, { by: "user", text: said.trim(), own, about: current.id }]);
       setText("");
       return place.mutate({ n: chat.length, answers: [answer] });
     }
@@ -200,6 +204,20 @@ export function Companion({
     setChat(turns);
     setText("");
     ask.mutate(turns);
+  };
+  /** Goes back to a question, with what the user said before to start from. */
+  const change = (m: Message) => {
+    if (!m.about || busy) return;
+    const id = m.about;
+    setQueue((q) => [id, ...q.filter((x) => x !== id)]);
+    setChat((c) => [...c, question(id)]);
+    setText(m.text);
+  };
+  /** What was found, when it can go straight into a field for text. Not on a form that bans AI. */
+  const foundFor = (m: Message): FieldAnswer | null => {
+    const f = fields.find((x) => x.id === m.about);
+    if (!f || !m.search || m.by !== "njia" || ownWords || (f.kind !== "long" && f.kind !== "text")) return null;
+    return { id: f.id, kind: f.kind, value: f.max ? m.text.slice(0, f.max) : m.text };
   };
   const skip = () => {
     if (current) setSkipped((s) => [...s, current.label]);
@@ -259,43 +277,62 @@ export function Companion({
             </ul>
           </div>
         )}
-        {chat.map((m, n) => (
-          <div
-            key={n}
-            className={cn(
-              "w-fit max-w-[92%] space-y-3 whitespace-pre-wrap break-words rounded-xl px-3.5 py-2.5 text-fg",
-              m.by === "user" ? "ml-auto bg-primary-soft" : "bg-surface-2",
-            )}
-          >
-            {m.text && <p>{m.text}</p>}
-            {m.own && m.placed && (
-              <p className="flex items-center gap-1.5 text-xs text-fg-muted">
-                <CheckCircle className="size-3.5" /> In the form
-              </p>
-            )}
-            {m.answers && m.answers.length > 0 && (
-              <>
-                <dl className="space-y-3 rounded-lg bg-surface-1 p-3">
-                  {grouped(m.answers).map((a) => (
-                    <div key={a.id} className="space-y-0.5">
-                      <dt className="text-xs text-fg-muted">{brief(a.label)}</dt>
-                      <dd>{a.value || "Yes"}</dd>
-                    </div>
-                  ))}
-                </dl>
+        {chat.map((m, n) => {
+          const found = foundFor(m);
+          return (
+            <div
+              key={n}
+              className={cn(
+                "w-fit max-w-[92%] space-y-3 whitespace-pre-wrap break-words rounded-xl px-3.5 py-2.5 text-fg",
+                m.by === "user" ? "ml-auto bg-primary-soft" : "bg-surface-2",
+              )}
+            >
+              {m.text && <p>{m.text}</p>}
+              {m.own && m.placed && (
+                <p className="flex items-center gap-1.5 text-xs text-fg-muted">
+                  <CheckCircle className="size-3.5" /> In the form
+                  {m.about && (
+                    <Button size="sm" variant="ghost" onClick={() => change(m)} disabled={busy}>
+                      Change it
+                    </Button>
+                  )}
+                </p>
+              )}
+              {found && (
                 <Button
                   size="sm"
-                  onClick={() => place.mutate({ n, answers: m.answers ?? [] })}
+                  variant="secondary"
+                  onClick={() => place.mutate({ n, answers: [found] })}
                   disabled={busy || m.placed}
-                  loading={place.isPending && place.variables.n === n}
                   leading={m.placed ? <CheckCircle /> : undefined}
                 >
                   {m.placed ? "In the form" : "Put in the form"}
                 </Button>
-              </>
-            )}
-          </div>
-        ))}
+              )}
+              {m.answers && m.answers.length > 0 && (
+                <>
+                  <dl className="space-y-3 rounded-lg bg-surface-1 p-3">
+                    {grouped(m.answers).map((a) => (
+                      <div key={a.id} className="space-y-0.5">
+                        <dt className="text-xs text-fg-muted">{brief(a.label)}</dt>
+                        <dd>{a.value || "Yes"}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <Button
+                    size="sm"
+                    onClick={() => place.mutate({ n, answers: m.answers ?? [] })}
+                    disabled={busy || m.placed}
+                    loading={place.isPending && place.variables.n === n}
+                    leading={m.placed ? <CheckCircle /> : undefined}
+                  >
+                    {m.placed ? "In the form" : "Put in the form"}
+                  </Button>
+                </>
+              )}
+            </div>
+          );
+        })}
         {ask.isPending && (
           <p role="status" className="text-fg-muted">
             Thinking…
@@ -348,7 +385,7 @@ export function Companion({
         <div ref={end} />
       </div>
       <form
-        className="flex shrink-0 items-end gap-2 px-4 pb-4 pt-1"
+        className={cn("flex shrink-0 gap-2 px-4 pb-4 pt-1", own ? "flex-col" : "items-end")}
         onSubmit={(e) => {
           e.preventDefault();
           say(text);
@@ -365,15 +402,17 @@ export function Companion({
             e.preventDefault();
             say(text);
           }}
-          className="min-h-20 flex-1"
+          className={cn("min-h-20", !own && "flex-1")}
         />
         <Button
           type="submit"
-          aria-label="Send"
+          aria-label={own ? undefined : "Send"}
           disabled={!text.trim() || busy}
           loading={ask.isPending}
-          leading={<PaperPlaneRight weight="fill" />}
-        />
+          leading={own ? undefined : <PaperPlaneRight weight="fill" />}
+        >
+          {own && (ASKS_TO_LOOK.test(text.trim()) ? "Look it up" : "Put in the form")}
+        </Button>
       </form>
     </section>
   );
