@@ -9,27 +9,32 @@ import {
   X,
 } from "@phosphor-icons/react";
 import * as Dialog from "@radix-ui/react-dialog";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { env } from "@/config/env";
 import { cn } from "@/shared/lib/cn";
 import { toast } from "@/shared/lib/toast";
 import { Button, CompanyLogo, Segmented, Skeleton } from "@/shared/ui";
-import { useFormPage, useSendDraft } from "../api/queries";
+import { pipelineKeys, useFormPage, useSendDraft } from "../api/queries";
 import type { Application, FormPageInfo } from "../api/types";
 import { closeSite, useSiteHost } from "../model/site-store";
 import { useAutofill, type FillState } from "../model/use-autofill";
 import { ExtensionSetup } from "./extension-setup";
+import { FORM_SANDBOX, PlayFrame } from "./play-frame";
 
 /** Mount once (the app shell). Anything can then call openSite(app). */
 export function SiteHost() {
   const { app, open } = useSiteHost();
   return (
-    <Dialog.Root open={open} onOpenChange={(o) => !o && closeSite()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="drawer-overlay fixed inset-0 z-40 bg-overlay" />
-        {app && <Site key={app.id} app={app} />}
-      </Dialog.Portal>
-    </Dialog.Root>
+    <>
+      <PlayFrame />
+      <Dialog.Root open={open} onOpenChange={(o) => !o && closeSite()}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="drawer-overlay fixed inset-0 z-40 bg-overlay" />
+          {app && <Site key={app.id} app={app} />}
+        </Dialog.Portal>
+      </Dialog.Root>
+    </>
   );
 }
 
@@ -52,6 +57,22 @@ function Site({ app }: { app: Application }) {
         body: "Njia can fill in this form now.",
       });
   }, [adding]);
+
+  // Their advert asks for an email, so there's no form to show any more.
+  const qc = useQueryClient();
+  const emailed = !!data?.emailed;
+  useEffect(() => {
+    if (!emailed) return;
+    closeSite();
+    toast.success(`${app.company} wants an email`, {
+      body: "Njia has written it. Check it in Applications, then send it.",
+    });
+    void qc.invalidateQueries({
+      queryKey: pipelineKeys.all,
+      // This window's own address would no longer be found.
+      predicate: (q) => !q.queryKey.includes("form-page"),
+    });
+  }, [emailed, app.company, qc]);
 
   const onFill = () => {
     if (!on) return setSetup(true);
@@ -106,7 +127,7 @@ function Site({ app }: { app: Application }) {
         <p className="m-4 rounded-lg bg-danger-soft p-4 text-sm text-danger-fg sm:m-6 sm:mt-2">
           {error.message}
         </p>
-      ) : isPending ? (
+      ) : isPending || emailed ? (
         <div className="flex-1 space-y-6 px-4 pb-6 sm:px-6">
           <p
             role="status"
@@ -150,8 +171,7 @@ function Site({ app }: { app: Application }) {
                 title={`${app.company}’s application form`}
                 src={data.url}
                 onLoad={loaded}
-                // Everything a form needs, except leaving Njia's own tab.
-                sandbox="allow-forms allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"
+                sandbox={FORM_SANDBOX}
                 allow="clipboard-write"
                 referrerPolicy="strict-origin-when-cross-origin"
                 className="size-full"

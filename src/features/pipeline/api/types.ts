@@ -116,6 +116,8 @@ export type FormPageInfo = {
   advert: boolean;
   /** The extension may fill it in. */
   fillable: boolean;
+  /** Their advert asks for an email, so the application is one now. */
+  emailed?: boolean;
   /** It may have been sent already. */
   maybeSent: boolean;
   details: { label: string; answer: string }[];

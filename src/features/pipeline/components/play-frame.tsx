@@ -1,0 +1,97 @@
+import { CircleNotch, HandWaving, Minus, Stop } from "@phosphor-icons/react";
+import { cn } from "@/shared/lib/cn";
+import { Button, CompanyLogo } from "@/shared/ui";
+import { continuePlay, hidePlay, skipPlay, stopPlay, usePlay } from "../model/play";
+
+/** Everything a form needs, except leaving Njia's own tab. */
+export const FORM_SANDBOX =
+  "allow-forms allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals";
+
+/** The form Njia is playing, when their site lets it show here. It lives in the app shell, so moving around Njia doesn't stop it. */
+export function PlayFrame() {
+  const { items, stopping, frame, hidden } = usePlay();
+  const at = items.findIndex((i) => i.app.id === frame?.id);
+  const item = items[at];
+  if (!frame || !item) return null;
+  const { app, state, note, go } = item;
+  const paused = state === "paused";
+  return (
+    // Out of sight it keeps its size, so the form still works.
+    <div inert={hidden} className={cn(hidden && "pointer-events-none opacity-0")}>
+      <div className="fixed inset-0 z-40 bg-overlay" />
+      <section
+        aria-label={`Applying to ${app.company}`}
+        className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-surface-1 pt-[env(safe-area-inset-top)] ring-surface-3 sm:inset-4 sm:rounded-2xl sm:pt-0 sm:ring-1"
+      >
+        <header className="flex shrink-0 items-center gap-3 px-4 py-3 sm:px-6 sm:py-4">
+          <CompanyLogo name={app.company} src={app.companyLogo} size="sm" />
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate font-semibold text-fg">{app.title}</h2>
+            <p className="truncate text-sm text-fg-muted">
+              {app.company}
+              {items.length > 1 && ` · ${at + 1} of ${items.length}`}
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label="Hide"
+            title="Hide. Njia carries on."
+            onClick={() => hidePlay(true)}
+            className="-mr-2 grid size-9 shrink-0 place-items-center rounded-md text-fg-muted transition-colors hover:bg-surface-2 hover:text-fg max-sm:size-11"
+          >
+            <Minus className="size-5" />
+          </button>
+        </header>
+        <iframe
+          key={frame.id}
+          title={`${app.company}’s application form`}
+          src={frame.url}
+          sandbox={FORM_SANDBOX}
+          allow="clipboard-write"
+          referrerPolicy="strict-origin-when-cross-origin"
+          className="min-h-0 w-full flex-1"
+        />
+        <footer
+          className={cn(
+            "flex shrink-0 flex-wrap items-center gap-3 px-4 py-3 sm:px-6 sm:py-4 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+            paused && "bg-warning-soft",
+          )}
+        >
+          <p
+            role="status"
+            className={cn(
+              "flex min-w-48 flex-1 items-center gap-2 text-sm",
+              paused ? "text-warning-fg" : "text-fg-muted",
+            )}
+          >
+            {paused ? (
+              <HandWaving className="size-5 shrink-0" />
+            ) : (
+              <CircleNotch className="size-4 shrink-0 animate-spin" />
+            )}
+            <span className="min-w-0 break-words">{note ?? "Working on it"}</span>
+          </p>
+          <div className="flex gap-2">
+            {paused && !stopping ? (
+              <>
+                <Button variant="ghost" onClick={skipPlay}>
+                  Skip this one
+                </Button>
+                <Button onClick={continuePlay}>{go ?? "Continue"}</Button>
+              </>
+            ) : (
+              <Button
+                variant="secondary"
+                onClick={stopPlay}
+                disabled={stopping}
+                leading={<Stop weight="fill" />}
+              >
+                {stopping ? "Stopping after this one" : "Stop after this one"}
+              </Button>
+            )}
+          </div>
+        </footer>
+      </section>
+    </div>
+  );
+}

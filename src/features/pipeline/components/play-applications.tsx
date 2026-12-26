@@ -17,6 +17,7 @@ import { canPlay, useExtension } from "../model/extension";
 import {
   clearPlay,
   continuePlay,
+  hidePlay,
   playable,
   skipPlay,
   startPlay,
@@ -30,7 +31,7 @@ import { ExtensionSetup } from "./extension-setup";
 /** Fills in, and sends, every application that's waiting on an employer's form. */
 export function PlayApplications({ apps }: { apps: Application[] }) {
   const qc = useQueryClient();
-  const { items, running, stopping } = usePlay();
+  const { items, running, stopping, frame } = usePlay();
   const installed = useExtension();
   const [open, setOpen] = useState(false);
   const [setup, setSetup] = useState(false);
@@ -49,6 +50,7 @@ export function PlayApplications({ apps }: { apps: Application[] }) {
     items.filter((i) => i.state === state).length;
   const onOpen = () => {
     if (!running && !canPlay()) return setSetup(true);
+    hidePlay(false);
     setOpen(true);
   };
   const forms = ready.length === 1 ? "1 form" : `${ready.length} forms`;
@@ -75,7 +77,8 @@ export function PlayApplications({ apps }: { apps: Application[] }) {
         onOpenChange={setSetup}
       />
       <Modal
-        open={open}
+        // The form's own window shows how it's going.
+        open={open && !frame}
         onOpenChange={(o) => {
           setOpen(o);
           if (!o) clearPlay();
@@ -102,7 +105,7 @@ export function PlayApplications({ apps }: { apps: Application[] }) {
                 ]
                   .filter(Boolean)
                   .join(" · ")
-              : `Njia opens ${forms} one by one in a window beside this one and fills them in with your answers.`
+              : `Njia opens ${forms} one by one and fills them in with your answers. Sites that don’t allow that here open in a window beside this one.`
         }
       >
         <div className="space-y-5">
@@ -117,7 +120,7 @@ export function PlayApplications({ apps }: { apps: Application[] }) {
                 started={items.length > 0}
                 stopping={stopping}
                 onFinish={
-                  !running && (i.state === "needs_you" || i.state === "unsure")
+                  !running && !i.emailed && (i.state === "needs_you" || i.state === "unsure")
                     ? () => {
                         setOpen(false);
                         clearPlay();
@@ -139,7 +142,7 @@ export function PlayApplications({ apps }: { apps: Application[] }) {
                   <span className="block text-sm text-fg-muted">
                     {send
                       ? "Njia waits for you if a site wants a sign-in, a check or an answer it doesn’t have. Sent applications can’t be undone."
-                      : "Njia fills them in and leaves each one open for you to send."}
+                      : "Njia fills them in and you press send on each one."}
                   </span>
                 </span>
                 <Switch
@@ -207,7 +210,7 @@ const STATE = {
 } as const;
 
 function Row({
-  item: { app, state, note },
+  item: { app, state, note, go },
   started,
   stopping,
   onFinish,
@@ -259,7 +262,7 @@ function Row({
             Skip this one
           </Button>
           <Button size="sm" onClick={continuePlay}>
-            Continue
+            {go ?? "Continue"}
           </Button>
         </div>
       )}

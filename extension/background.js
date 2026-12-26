@@ -45,7 +45,7 @@ const score = (page) => (!page || (!page.next && !page.submit) ? 0 : page.fields
 async function read(njiaTab, only) {
   const from = await opened()
   const tabs = Object.keys(from).map(Number).filter((id) => from[id] === njiaTab)
-  const look = only ? tabs.filter((id) => id === only) : [...tabs.sort((a, b) => b - a), njiaTab]
+  const look = only ? [...tabs, njiaTab].filter((id) => id === only) : [...tabs.sort((a, b) => b - a), njiaTab]
   let best = null
   for (const tabId of look) {
     for (const { frameId, result } of await run(tabId, null, readFrame, [NJIA, LEAVE.source])) {
@@ -64,7 +64,14 @@ async function fill(njiaTab, at, answers) {
   return done?.result ?? null
 }
 
-const mine = async (njiaTab, tabId) => (await opened())[tabId] === njiaTab
+// Njia's own tab counts for the forms in its frames.
+const mine = async (njiaTab, tabId) => tabId === njiaTab || (await opened())[tabId] === njiaTab
+
+/** Njia shows this form in a frame. Tabs opened from the last one no longer count. */
+async function frame(njiaTab) {
+  await chrome.storage.session.set({ parents: Object.fromEntries(Object.entries(await parents()).filter(([, from]) => from !== njiaTab)) })
+  return { tabId: njiaTab }
+}
 
 /** Opens a form beside Njia, so the user can watch it being filled in. */
 async function show(njiaTab, url) {
@@ -91,8 +98,9 @@ async function show(njiaTab, url) {
 const pressFrame = async (url, id) => location.href === url && globalThis.njiaPage.press(id)
 const press = async (njiaTab, at, id) => (await mine(njiaTab, at.tabId)) && !!(await run(at.tabId, [at.frameId], pressFrame, [at.url, id]))[0]?.result
 
-const lookFrame = async (leave, ids) => (new RegExp(leave, 'i').test(location.hostname) ? null : globalThis.njiaPage.look(ids))
-const look = async (tabId, ids = []) => (await run(tabId, null, lookFrame, [LEAVE.source, ids])).map((r) => r.result).filter(Boolean)
+const lookFrame = async (njia, leave, ids) =>
+  njia.some((m) => location.href.startsWith(m.slice(0, -1))) || !/^https?:/.test(location.href) || new RegExp(leave, 'i').test(location.hostname) ? null : globalThis.njiaPage.look(ids)
+const look = async (tabId, ids = []) => (await run(tabId, null, lookFrame, [NJIA, LEAVE.source, ids])).map((r) => r.result).filter(Boolean)
 
 const parents = async () => (await chrome.storage.session.get('parents')).parents ?? {}
 
@@ -104,7 +112,8 @@ async function watch(njiaTab, root, ids) {
     return false
   }
   const seen = []
-  for (const tabId of Object.keys(from).map(Number).filter((id) => from[id] === njiaTab && under(id)).sort((a, b) => b - a)) {
+  const tabs = Object.keys(from).map(Number).filter((id) => from[id] === njiaTab && under(id)).sort((a, b) => b - a)
+  for (const tabId of root === njiaTab ? [...tabs, njiaTab] : tabs) {
     const tab = await chrome.tabs.get(tabId).catch(() => null)
     if (!tab) continue
     // Njia needs to know what kind of page it is, not what it says.
@@ -166,12 +175,13 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     start: async () => setOpened(Object.fromEntries(Object.entries(await opened()).filter(([, njia]) => njia !== tab))),
     read: () => read(tab, message.at?.tabId),
     fill: () => fill(tab, message.at, message.answers),
+    frame: () => frame(tab),
     show: () => show(tab, message.url),
     watch: () => watch(tab, message.at.tabId, message.ids ?? []),
     focus: () => focus(tab, message.at.tabId),
     press: () => press(tab, message.at, message.press),
     send: () => send(tab, message.at, message.press),
-    close: async () => ((await mine(tab, message.at.tabId)) ? chrome.tabs.remove(message.at.tabId) : null),
+    close: async () => (message.at.tabId !== tab && (await mine(tab, message.at.tabId)) ? chrome.tabs.remove(message.at.tabId) : null),
   }[message.type]
   if (!work) return
   work().then((r) => reply(r ?? null), () => reply(null))

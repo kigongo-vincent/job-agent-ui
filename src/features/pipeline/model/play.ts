@@ -3,9 +3,11 @@ import type { QueryClient } from "@tanstack/react-query";
 import { answerForm, formPage, pipelineKeys, recordOutcome } from "../api/queries";
 import type { Application, FormPage } from "../api/types";
 import {
+  canFrame,
   closeForm,
   fillForm,
   focusForm,
+  frameForm,
   onExtension,
   pressNext,
   readForm,
@@ -30,12 +32,24 @@ export type PlayItem = {
   state: "waiting" | "working" | "paused" | PlayResult;
   /** What it's doing, or why it stopped. */
   note?: string;
+  /** It turned out to be an email, so there's no form to finish. */
+  emailed?: boolean;
+  /** While paused, what the button that goes on says. */
+  go?: string;
 };
 /** What the user can tell a paused play. */
 type Choice = "continue" | "skip";
-type Play = { items: PlayItem[]; running: boolean; stopping: boolean };
+type Play = {
+  items: PlayItem[];
+  running: boolean;
+  stopping: boolean;
+  /** The form being filled in inside Njia, if their site allows that. */
+  frame: { id: string; url: string } | null;
+  /** The user has put that form out of sight. It carries on. */
+  hidden: boolean;
+};
 
-let play: Play = { items: [], running: false, stopping: false };
+let play: Play = { items: [], running: false, stopping: false, frame: null, hidden: false };
 const subs = new Set<() => void>();
 const set = (next: Partial<Play>) => {
   play = { ...play, ...next };
@@ -57,6 +71,7 @@ export const stopPlay = () => {
   choose?.("skip");
 };
 let choose: ((c: Choice) => void) | null = null;
+export const hidePlay = (hidden: boolean) => set({ hidden });
 export const continuePlay = () => choose?.("continue");
 export const skipPlay = () => choose?.("skip");
 export const clearPlay = () => !play.running && set({ items: [] });
@@ -85,6 +100,7 @@ export async function startPlay(
     items: apps.map((app) => ({ app, state: "waiting" })),
     running: true,
     stopping: false,
+    hidden: false,
   });
   const warn = (e: BeforeUnloadEvent) => e.preventDefault();
   window.addEventListener("beforeunload", warn);
@@ -92,7 +108,7 @@ export async function startPlay(
     const now = play.items.find((i) => i.state === "working");
     if (e.type === "person" && now)
       update(now.app.id, {
-        note: "Their site is checking you’re a person. Pass the check in the other window.",
+        note: "Their site is checking you’re a person. Pass the check on their page.",
       });
   });
   try {
@@ -106,6 +122,7 @@ export async function startPlay(
       } catch (e) {
         update(app.id, { state: "needs_you", note: wordsOf(e) });
       }
+      set({ frame: null });
       void qc.invalidateQueries({ queryKey: pipelineKeys.all });
     }
   } catch (e) {
@@ -120,7 +137,7 @@ export async function startPlay(
     off();
     window.removeEventListener("beforeunload", warn);
     lockSite(false);
-    set({ running: false, stopping: false });
+    set({ running: false, stopping: false, frame: null });
     void qc.invalidateQueries({ queryKey: ["home"] });
   }
 }
@@ -139,8 +156,10 @@ async function waitForUser(
   note: string,
   ready: (seen: Glimpse[]) => boolean,
   ids: string[] = [],
+  go?: string,
 ) {
-  update(app.id, { state: "paused", note });
+  update(app.id, { state: "paused", note, go });
+  set({ hidden: false });
   let choice: Choice | null = null;
   choose = (c) => (choice = c);
   const chosen = () => choice as Choice | null;
@@ -221,6 +240,21 @@ async function reach(app: Application, root: FormAt, advert: boolean): Promise<F
   }
 }
 
+/**
+ * The form in Njia's own frame. Null if it needs a window instead: some sites
+ * refuse to show in a frame after all, and signing in rarely works in one.
+ */
+async function inFrame(root: FormAt): Promise<Found | null> {
+  for (const until = Date.now() + 15_000; Date.now() < until; await pause(1000)) {
+    const seen = await watchForm(root);
+    if (seen?.some((g) => g.pages.some((p) => p.password))) return null;
+    const form = seen && formIn(seen);
+    const found = form && (await settled(form.tabId));
+    if (found) return found;
+  }
+  return null;
+}
+
 const fix = (problem: string) =>
   `${problem.replace(/[.\s]+$/, "")}. Fix it, then press Continue.`;
 const list = (labels: string[]) =>
@@ -230,8 +264,14 @@ async function playOne(
   app: Application,
   send: boolean,
   note: (text: string) => void,
-): Promise<{ state: PlayResult; note?: string }> {
+): Promise<{ state: PlayResult; note?: string; emailed?: boolean }> {
   const info = await formPage(app.id);
+  if (info.emailed)
+    return {
+      state: "needs_you",
+      note: "They want an email instead. Njia has written it: check it in Applications, then send it.",
+      emailed: true,
+    };
   if (info.maybeSent)
     return {
       state: "unsure",
@@ -241,9 +281,32 @@ async function playOne(
     throw new NeedsYou("Their site only takes applications in person.");
 
   note("Opening their form");
-  const root = await showForm(info.url);
-  if (!root) throw new NeedsYou("Their form didn’t open.");
-  let found = await reach(app, root, info.advert);
+  let base: FormAt | null = null;
+  let first: Found | null = null;
+  if (info.framed && canFrame()) {
+    set({ frame: { id: app.id, url: info.url } });
+    base = await frameForm();
+    first = base && (await inFrame(base));
+    if (!first) set({ frame: null });
+  }
+  const framed = !!first;
+  if (!first || !base) {
+    base = await showForm(info.url);
+    if (!base) throw new NeedsYou("Their form didn’t open.");
+    first = await reach(app, base, info.advert);
+  }
+  const root = base;
+  let found = first;
+  /** Only the user knows whether it went. The form is still in front of them. */
+  const userSent = async (at: FormAt, text: string) => {
+    try {
+      await waitForUser(app, at, text, () => false, [], "I’ve sent it");
+      return true;
+    } catch (e) {
+      if (e instanceof NeedsYou) return false;
+      throw e;
+    }
+  };
   // Fields already dealt with. Asking about them again could cost AI for nothing.
   const asked = new Set<string>();
   const key = (f: Found, id: string, label: string) =>
@@ -314,7 +377,14 @@ async function playOne(
     }
     if (!page.submit)
       throw new NeedsYou("It’s filled in, but Njia can’t find their send button.");
-    if (!send) return { state: "filled", note: "Check it in its tab, then send it." };
+    if (!send) {
+      if (!framed) return { state: "filled", note: "Check it in its tab, then send it." };
+      if (!(await userSent(at, "It’s filled in. Check it and press send on their form.")))
+        return { state: "needs_you", note: "Filled in, but not sent." };
+      await recordOutcome(app.id, { status: "unsure", url: at.url });
+      await recordOutcome(app.id, { status: "sent" });
+      return { state: "sent" };
+    }
 
     note("Sending it");
     // Recorded first: whatever happens next, it's never sent twice.
@@ -322,13 +392,23 @@ async function playOne(
     const result = await sendForm(at, page.submit).catch(() => null);
     if (result?.status === "sent") {
       await recordOutcome(app.id, { status: "sent" });
-      await closeForm(at).catch(() => undefined);
+      if (!framed) await closeForm(at).catch(() => undefined);
+      return { state: "sent" };
+    }
+    if (
+      result?.status !== "blocked" &&
+      framed &&
+      (await userSent(at, "Their site didn’t confirm it. If you can see that it went, press I’ve sent it."))
+    ) {
+      await recordOutcome(app.id, { status: "sent" });
       return { state: "sent" };
     }
     if (result?.status !== "blocked")
       return {
         state: "unsure",
-        note: "Their site didn’t confirm it. Check its tab before you apply again.",
+        note: framed
+          ? "Their site didn’t confirm it. Check with them before you apply again."
+          : "Their site didn’t confirm it. Check its tab before you apply again.",
       };
     // Their site turned it back, so nothing went. The user puts it right, then it's tried again.
     await recordOutcome(app.id, { status: "blocked", reason: result.reason });

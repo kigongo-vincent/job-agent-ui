@@ -33,13 +33,15 @@ export function onExtension(cb: (e: ExtensionEvent) => void) {
   return () => window.removeEventListener("message", listen);
 }
 
-/** Playing needs version 1.1 or later. */
-export const canPlay = () => {
+const atLeast = (wanted: number) => {
   const [major = 0, minor = 0] = (document.documentElement.dataset.njiaExtension ?? "0.0")
     .split(".")
     .map(Number);
-  return major > 1 || (major === 1 && minor >= 1);
+  return major > 1 || (major === 1 && minor >= wanted);
 };
+/** Playing needs version 1.1 or later, and playing inside Njia 1.2. */
+export const canPlay = () => atLeast(1);
+export const canFrame = () => atLeast(2);
 
 export const useExtension = () => useSyncExternalStore(onExtension, here);
 
@@ -80,6 +82,9 @@ export const readForm = (at?: FormAt) =>
 /** The IDs of fields that didn't take their answer, or null if the page moved on. */
 export const fillForm = (at: FormAt, answers: FieldAnswer[]) =>
   ask<string[] | null>({ type: "fill", at, answers }, 120_000);
+
+/** Says the next form is in a frame here, and returns where to look for it. */
+export const frameForm = () => ask<{ tabId: number } | null>({ type: "frame" }, 5_000);
 
 /** Opens a form in a window beside Njia. Null if it's a site Njia leaves alone. */
 export const showForm = (url: string) =>
