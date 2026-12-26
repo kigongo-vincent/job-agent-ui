@@ -129,7 +129,7 @@ export type FormPage = {
   url: string;
   title: string;
   heading: string;
-  fields: { id: string; label: string; value?: string; required?: boolean }[];
+  fields: { id: string; label: string; kind?: string; value?: string; required?: boolean }[];
   next: string;
   submit: string;
   password: boolean;

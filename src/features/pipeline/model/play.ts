@@ -79,6 +79,7 @@ function tellPage(id: string) {
       (item.state === "sent" ? "Sent. You can close this tab." : "Working on it"),
     step: play.items.length > 1 ? `${n + 1} of ${play.items.length}` : undefined,
     go: paused ? (item.go ?? "Continue") : undefined,
+    auto: paused && item.canAuto,
   });
 }
 

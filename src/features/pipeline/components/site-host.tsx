@@ -19,7 +19,7 @@ import { Button, CompanyLogo, Segmented, Skeleton } from "@/shared/ui";
 import { pipelineKeys, recordOutcome, useFormPage, useSendDraft } from "../api/queries";
 import type { Application, FormPageInfo } from "../api/types";
 import { closeSite, useSiteHost } from "../model/site-store";
-import { useAutofill, type FillState } from "../model/use-autofill";
+import { canDraft, useAutofill, type FillState } from "../model/use-autofill";
 import { ExtensionNotice, ExtensionSetup } from "./extension-setup";
 import { FORM_SANDBOX, PlayFrame } from "./play-frame";
 
@@ -371,14 +371,20 @@ function Progress({ state, onAuto }: { state: FillState; onAuto: () => void }) {
           Written by Auto, so check these first: {state.wrote.join(", ")}
         </p>
       )}
+      {state.problem && <p className="text-warning-fg">{state.problem}</p>}
+      {canDraft(state) && (
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-fg-muted">
+            Njia can draft what’s empty, for you to check.
+          </p>
+          <Button size="sm" variant="secondary" leading={<Sparkle />} onClick={onAuto}>
+            Auto
+          </Button>
+        </div>
+      )}
       {state.left.length > 0 && (
         <>
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-fg-muted">Still empty:</p>
-            <Button size="sm" variant="secondary" leading={<Sparkle />} onClick={onAuto}>
-              Auto
-            </Button>
-          </div>
+          <p className="text-fg-muted">Still empty:</p>
           <ul className="space-y-1">
             {state.left.map((l) => (
               <li key={l} className="flex gap-2 text-warning-fg">

@@ -204,7 +204,7 @@ async function update() {
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   const tab = sender.tab?.id
-  if (tab !== undefined && message.type === 'choice' && ['continue', 'skip'].includes(message.choice)) {
+  if (tab !== undefined && message.type === 'choice' && ['continue', 'skip', 'auto'].includes(message.choice)) {
     // Pressed on the panel, for Njia to act on.
     void opened().then((from) => from[tab] !== undefined && chrome.tabs.sendMessage(from[tab], { type: 'choice', choice: message.choice, at: { tabId: tab } }, { frameId: 0 }).catch(() => {}))
     return
