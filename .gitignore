@@ -1,6 +1,7 @@
 node_modules
 dist
 dev-dist
+dist-extension
 *.local
 .env.local
 .env.*.local

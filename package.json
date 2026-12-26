@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "lint": "eslint .",
-    "extension": "rm -f public/njia-extension.zip && zip -rqX public/njia-extension.zip extension -x '*.DS_Store'"
+    "extension": "node scripts/extension.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.22",

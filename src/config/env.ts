@@ -8,6 +8,8 @@ const schema = z.object({
     .default('')
     .transform((u) => u.replace(/\/+$/, '')),
   VITE_AUTH_GOOGLE_PATH: z.string().startsWith('/').default('/api/v1/auth/google/start'),
+  /** The extension's Chrome Web Store page. Empty until it's listed. */
+  VITE_EXTENSION_STORE_URL: z.union([z.url(), z.literal('')]).default(''),
   /** Where "Email support" writes to. Empty hides it. */
   VITE_SUPPORT_EMAIL: z.union([z.email(), z.literal('')]).default(''),
 })
@@ -27,5 +29,6 @@ export const env = {
   apiBase: `${parsed.data.VITE_API_URL}/api/v1`,
   googleAuthUrl: `${parsed.data.VITE_API_URL}${parsed.data.VITE_AUTH_GOOGLE_PATH}`,
   supportEmail: parsed.data.VITE_SUPPORT_EMAIL,
+  extensionStoreUrl: parsed.data.VITE_EXTENSION_STORE_URL,
   isDev: import.meta.env.DEV,
 } as const

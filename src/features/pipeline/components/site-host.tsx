@@ -19,7 +19,7 @@ import { pipelineKeys, recordOutcome, useFormPage, useSendDraft } from "../api/q
 import type { Application, FormPageInfo } from "../api/types";
 import { closeSite, useSiteHost } from "../model/site-store";
 import { useAutofill, type FillState } from "../model/use-autofill";
-import { ExtensionSetup } from "./extension-setup";
+import { ExtensionNotice, ExtensionSetup } from "./extension-setup";
 import { FORM_SANDBOX, PlayFrame } from "./play-frame";
 
 /** Mount once (the app shell). Anything can then call openSite(app). */
@@ -28,6 +28,7 @@ export function SiteHost() {
   return (
     <>
       <PlayFrame />
+      <ExtensionNotice />
       <Dialog.Root open={open} onOpenChange={(o) => !o && closeSite()}>
         <Dialog.Portal>
           <Dialog.Overlay className="drawer-overlay fixed inset-0 z-40 bg-overlay" />

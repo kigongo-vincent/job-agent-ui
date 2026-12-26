@@ -1,0 +1,36 @@
+name: Extension
+
+on:
+  push:
+    branches: [main]
+    paths: ["extension/**", "scripts/extension.ts", ".github/workflows/extension.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extension
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: A change needs a new version
+        if: github.event_name == 'push'
+        run: node scripts/extension.ts check "$BEFORE"
+        env:
+          BEFORE: ${{ github.event.before }}
+      - name: Publish to the Chrome Web Store
+        run: node scripts/extension.ts publish
+        env:
+          CWS_SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT }}
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          CWS_ITEM_ID: ${{ vars.CWS_ITEM_ID }}

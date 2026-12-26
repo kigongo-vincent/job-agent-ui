@@ -1,8 +1,20 @@
 import { fileURLToPath, URL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { packExtension } from './scripts/extension'
+
+/** Serves extension/ as the download, packed from the same commit as the app. */
+const extensionDownload = (): Plugin => ({
+  name: 'njia-extension',
+  configureServer(server) {
+    server.middlewares.use('/njia-extension.zip', (_, res) => res.setHeader('content-type', 'application/zip').end(packExtension()))
+  },
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'njia-extension.zip', source: packExtension() })
+  },
+})
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
@@ -13,6 +25,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       tailwindcss(),
+      extensionDownload(),
       VitePWA({
         // Registered manually in src/app/pwa.ts, in production builds only.
         injectRegister: false,
@@ -37,7 +50,7 @@ export default defineConfig(({ mode }) => {
           navigateFallback: '/index.html',
           // Never precache dev-only code (MSW) into users' devices.
           // API data is cached by React Query (IndexedDB), not by the SW.
-          navigateFallbackDenylist: [/^\/api\//, /\.zip$/],
+          navigateFallbackDenylist: [/^\/api\//, /\.zip$/, /^\/extension-privacy/],
         },
       }),
     ],

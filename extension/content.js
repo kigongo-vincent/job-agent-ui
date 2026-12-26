@@ -20,5 +20,7 @@
   chrome.runtime.onMessage.addListener((message) => tell({ event: message }))
 
   document.documentElement.dataset.njiaExtension = chrome.runtime.getManifest().version
+  // Chrome updates a copy from its store by itself.
+  if (chrome.runtime.getManifest().update_url) document.documentElement.dataset.njiaExtensionStore = ''
   tell({ event: { type: 'ready' } })
 })()

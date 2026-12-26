@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import manifest from "../../../../extension/manifest.json";
 import type { FieldAnswer, FormPage } from "../api/types";
 
 /**
@@ -33,15 +34,23 @@ export function onExtension(cb: (e: ExtensionEvent) => void) {
   return () => window.removeEventListener("message", listen);
 }
 
-const atLeast = (minorWanted: number, patchWanted: number) => {
-  const [major = 0, minor = 0, patch = 0] = (document.documentElement.dataset.njiaExtension ?? "0.0")
-    .split(".")
-    .map(Number);
-  if (major !== 1) return major > 1;
-  return minor > minorWanted || (minor === minorWanted && patch >= patchWanted);
-};
-/** Earlier versions could take another button on an advert for the send button. */
-export const canPlay = () => atLeast(2, 1);
+/** Raise this only when an older version would do harm or can't do the job. */
+const OLDEST_FOR_PLAY = "1.2.1"; // earlier ones could take a wrong button for send
+const FIRST_TO_RELOAD = "1.4.0";
+/** The version that came with this build of Njia. */
+export const latestVersion = manifest.version;
+
+const installed = () => document.documentElement.dataset.njiaExtension ?? "0";
+const atLeast = (wanted: string) =>
+  installed().localeCompare(wanted, "en", { numeric: true }) >= 0;
+
+export const canPlay = () => atLeast(OLDEST_FOR_PLAY);
+export const canReload = () => atLeast(FIRST_TO_RELOAD);
+/** Chrome keeps this copy up to date by itself. */
+export const fromStore = () =>
+  document.documentElement.dataset.njiaExtensionStore !== undefined;
+/** A copy loaded by hand that's behind. */
+export const isBehind = () => here() && !fromStore() && !atLeast(latestVersion);
 
 export const useExtension = () => useSyncExternalStore(onExtension, here);
 
@@ -143,3 +152,10 @@ export const tellForm = (at: FormAt, status: PanelStatus) =>
 
 export const focusForm = (at: FormAt) =>
   ask<true | null>({ type: "focus", at }, 5_000);
+
+/** Has the extension pick up its new files, then starts the page again with it. */
+export async function reloadExtension() {
+  await ask({ type: "update" }, 5_000);
+  await new Promise((r) => setTimeout(r, 1500));
+  location.reload();
+}

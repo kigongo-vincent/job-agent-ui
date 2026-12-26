@@ -195,6 +195,13 @@ async function send(njiaTab, at, id) {
   return { status: 'unsure' }
 }
 
+/** Picks up a new version: from the store, or from the folder it was loaded from. */
+async function update() {
+  if (chrome.runtime.getManifest().update_url) await chrome.runtime.requestUpdateCheck()
+  else setTimeout(() => chrome.runtime.reload(), 200)
+  return true
+}
+
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   const tab = sender.tab?.id
   if (tab !== undefined && message.type === 'choice' && ['continue', 'skip'].includes(message.choice)) {
@@ -212,6 +219,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     show: () => show(tab, message.url),
     watch: () => watch(tab, message.at.tabId, message.ids ?? []),
     status: () => say(tab, message.at.tabId, message.status),
+    update,
     focus: () => focus(tab, message.at.tabId),
     press: () => press(tab, message.at, message.press),
     send: () => send(tab, message.at, message.press),
