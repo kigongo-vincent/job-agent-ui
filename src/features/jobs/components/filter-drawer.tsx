@@ -1,6 +1,6 @@
-import { Browser, Buildings, EnvelopeSimple, Faders, House, Laptop, Robot } from '@phosphor-icons/react'
+import { Buildings, Faders, House, Laptop } from '@phosphor-icons/react'
 import { useState, type ReactNode } from 'react'
-import { Button, Chip, Drawer, Switch } from '@/shared/ui'
+import { Button, Chip, Drawer, Switch, WAYS } from '@/shared/ui'
 import { EMPTY_SEARCH, type JobSearch, type PostedWithin } from '../api/types'
 import { activeFilterCount } from '../model/search'
 
@@ -12,16 +12,6 @@ const MODES: {
   { value: 'remote', label: 'Remote', icon: <Laptop /> },
   { value: 'hybrid', label: 'Hybrid', icon: <House /> },
   { value: 'onsite', label: 'On-site', icon: <Buildings /> },
-]
-
-const CHANNELS: {
-  value: JobSearch['channels'][number]
-  label: string
-  icon: ReactNode
-}[] = [
-  { value: 'email', label: 'Email', icon: <EnvelopeSimple /> },
-  { value: 'form', label: 'Web form', icon: <Browser /> },
-  { value: 'ats', label: 'ATS form', icon: <Robot /> },
 ]
 
 const FIT: { value: number; label: string }[] = [
@@ -83,6 +73,14 @@ export function FilterDrawer({ value, onApply }: { value: JobSearch; onApply: (s
       }
     >
       <div className="space-y-8">
+        <Group title="How to apply">
+          {WAYS.map((w) => (
+            <Chip key={w.value} selected={draft.ways.includes(w.value)} onToggle={() => set({ ways: toggle(draft.ways, w.value) })}>
+              {w.label}
+            </Chip>
+          ))}
+        </Group>
+
         <Group title="Work style">
           {MODES.map((m) => (
             <Chip key={m.value} icon={m.icon} selected={draft.workModes.includes(m.value)} onToggle={() => set({ workModes: toggle(draft.workModes, m.value) })}>
@@ -103,14 +101,6 @@ export function FilterDrawer({ value, onApply }: { value: JobSearch; onApply: (s
           {POSTED.map((p) => (
             <Chip key={p.value} selected={draft.posted === p.value} onToggle={() => set({ posted: p.value })}>
               {p.label}
-            </Chip>
-          ))}
-        </Group>
-
-        <Group title="How to apply">
-          {CHANNELS.map((c) => (
-            <Chip key={c.value} icon={c.icon} selected={draft.channels.includes(c.value)} onToggle={() => set({ channels: toggle(draft.channels, c.value) })}>
-              {c.label}
             </Chip>
           ))}
         </Group>

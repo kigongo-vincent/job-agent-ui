@@ -110,9 +110,10 @@ function Details({ app: card }: { app: Application }) {
             </Badge>
             {card.detail && !card.sendsAt && (
               <Badge
+                className="min-w-0 max-w-full shrink"
                 tone={card.detail === "Sent from Gmail" ? "success" : "neutral"}
               >
-                {card.detail}
+                <span className="truncate" title={card.detail}>{card.detail}</span>
               </Badge>
             )}
             <span className="flex items-center gap-1.5 text-xs text-fg-muted">

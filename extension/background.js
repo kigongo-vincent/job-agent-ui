@@ -81,7 +81,7 @@ async function listen(tabId, frameIds) {
   const frames = frameIds ?? (tabId === form.njia ? (await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: () => 0 })).map((r) => r.frameId).filter((id) => id !== 0) : [0])
   if (!frames.length) return
   const target = { tabId, frameIds: frames }
-  await chrome.scripting.executeScript({ target, files: ['sent.js'] })
+  await chrome.scripting.executeScript({ target, files: ['page.js', 'sent.js'] })
   await chrome.scripting.executeScript({ target, func: (earlier) => globalThis.njiaSent?.(earlier), args: [Date.now() - (form.pressed ?? 0) < 10 * 60_000] })
 }
 async function expect(njiaTab, at) {
@@ -135,7 +135,14 @@ async function show(njiaTab, url) {
 }
 
 const pressFrame = async (url, id) => location.href === url && globalThis.njiaPage.press(id)
-const press = async (njiaTab, at, id) => (await mine(njiaTab, at.tabId)) && !!(await run(at.tabId, [at.frameId], pressFrame, [at.url, id]))[0]?.result
+const givenFrame = async (url) => (location.href === url ? globalThis.njiaPage.given() : null)
+const keep = (njiaTab, tabId, fields) => fields?.length && chrome.tabs.sendMessage(njiaTab, { type: 'answers', at: { tabId }, fields }, { frameId: 0 }).catch(() => {})
+async function press(njiaTab, at, id) {
+  if (!(await mine(njiaTab, at.tabId))) return false
+  // The user may have put some answers right before letting Njia go on.
+  await keep(njiaTab, at.tabId, (await run(at.tabId, [at.frameId], givenFrame, [at.url]))[0]?.result)
+  return !!(await run(at.tabId, [at.frameId], pressFrame, [at.url, id]))[0]?.result
+}
 
 const lookFrame = async (njia, leave, ids) =>
   njia.some((m) => location.href.startsWith(m.slice(0, -1))) || !/^https?:/.test(location.href) || new RegExp(leave, 'i').test(location.hostname) ? null : globalThis.njiaPage.look(ids)
@@ -252,6 +259,10 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   }
   if (tab !== undefined && message.type === 'pressed') {
     void filled().then((forms) => forms[tab] && setFilled(tab, { ...forms[tab], pressed: Date.now() }))
+    return
+  }
+  if (tab !== undefined && message.type === 'answers') {
+    void filled().then((forms) => forms[tab] && keep(forms[tab].njia, tab, message.fields))
     return
   }
   if (tab !== undefined && message.type === 'sent') {

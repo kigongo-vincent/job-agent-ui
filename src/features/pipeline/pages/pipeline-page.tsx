@@ -17,7 +17,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useCompact } from '@/shared/hooks/use-phone'
 import { useTab } from '@/shared/hooks/use-tab'
-import { ApplyHint, Badge, Button, CompanyLogo, EmptyState, Field, Input, Menu, MenuItem, MenuSeparator, MenuSub, Modal, Segmented, Skeleton } from '@/shared/ui'
+import { ApplyHint, Badge, Button, Chip, CompanyLogo, EmptyState, Field, Input, Menu, MenuItem, MenuSeparator, MenuSub, Modal, Segmented, Skeleton, WAYS, type Way } from '@/shared/ui'
 import { cn } from '@/shared/lib/cn'
 import { relativeTime } from '@/shared/lib/format'
 import { toneText } from '@/shared/lib/tone'
@@ -120,6 +120,11 @@ function Column({ stage, items, wide }: { stage: Stage; items: Application[]; wi
   const { moveTo } = useAppActions()
   const { data: apps } = useApplications()
   const [over, setOver] = useState(false)
+  const [way, setWay] = useState<Way | null>(null)
+  // Only drafts say what sending them takes. One kind alone needs no filter.
+  const ways = WAYS.filter((w) => items.some((a) => w.eases.includes(a.ease ?? '')))
+  const picked = ways.length > 1 ? ways.find((w) => w.value === way) : undefined
+  const shown = picked ? items.filter((a) => picked.eases.includes(a.ease ?? '')) : items
   return (
     <section
       aria-label={label}
@@ -156,13 +161,23 @@ function Column({ stage, items, wide }: { stage: Stage; items: Application[]; wi
         {label}
         <span className="text-sm font-normal tabular-nums text-fg-subtle">{items.length}</span>
       </h2>
+      {ways.length > 1 && (
+        <div role="group" aria-label="How they're sent" className="flex flex-wrap gap-1.5 px-3 pb-3">
+          {ways.map((w) => (
+            <Chip key={w.value} selected={picked === w} onToggle={() => setWay(picked === w ? null : w.value)} className="h-7 px-2.5 text-xs">
+              {w.label} {items.filter((a) => w.eases.includes(a.ease ?? '')).length}
+            </Chip>
+          ))}
+        </div>
+      )}
       {/* Each column scrolls on its own when it gets long. */}
-      <ul className={cn('min-h-0 flex-1 gap-2 px-3 pb-3 sm:overflow-y-auto', wide ? 'grid content-start lg:grid-cols-3 2xl:grid-cols-4' : 'flex flex-col')}>
+      <ul className={cn('min-h-0 flex-1 gap-2 overflow-x-hidden px-3 pb-3 sm:overflow-y-auto', wide ? 'grid content-start lg:grid-cols-3 2xl:grid-cols-4' : 'flex flex-col')}>
         <AnimatePresence initial={false}>
-          {items.map((a) => (
+          {shown.map((a) => (
             <Card key={a.id} app={a} />
           ))}
         </AnimatePresence>
+        {items.length > 0 && shown.length === 0 && <li className="px-3 py-6 text-center text-sm text-fg-muted">None of these</li>}
         {items.length === 0 && <li className="rounded-lg bg-surface-2/50 px-3 py-10 text-center text-sm text-fg-muted">{over ? 'Drop here' : 'Nothing here yet'}</li>}
       </ul>
     </section>
@@ -174,7 +189,7 @@ function Card({ app }: { app: Application }) {
   const [dragging, setDragging] = useState(false)
   const touch = useCompact()
   return (
-    <motion.li layout layoutId={app.id} initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }}>
+    <motion.li className="min-w-0" layout layoutId={app.id} initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }}>
       <div
         // Touch has no drag and drop here; the card's menu moves it.
         draggable={!touch}
@@ -205,12 +220,13 @@ function Card({ app }: { app: Application }) {
 
         <div className="flex items-center justify-between gap-2">
           {app.stage === 'draft' && app.channel !== 'manual' ? (
-            <Badge tone={needsYou ? 'warning' : 'success'} className="min-w-0 truncate">
-              <HandWaving className="size-3.5 shrink-0" /> {needsYou ? `${app.missing} left` : app.channel === 'email' ? 'Ready to send' : 'Ready for you'}
+            <Badge tone={needsYou ? 'warning' : 'success'} className="min-w-0 shrink">
+              <HandWaving className="size-3.5 shrink-0" />
+              <span className="truncate">{needsYou ? `${app.missing} left` : app.channel === 'email' ? 'Ready to send' : 'Ready for you'}</span>
             </Badge>
           ) : app.detail && !app.sendsAt ? (
-            <Badge tone={app.detail === 'Sent from Gmail' ? 'success' : 'neutral'} className="min-w-0 truncate">
-              {app.detail}
+            <Badge tone={app.detail === 'Sent from Gmail' ? 'success' : 'neutral'} className="min-w-0 shrink">
+              <span className="truncate" title={app.detail}>{app.detail}</span>
             </Badge>
           ) : (
             <span />

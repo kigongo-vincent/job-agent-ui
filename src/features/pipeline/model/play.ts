@@ -18,7 +18,9 @@ import {
   type FormAt,
   type Glimpse,
 } from "./extension";
-import { closeSite, lockSite } from "./site-store";
+import { toast } from "@/shared/lib/toast";
+import { autoSends, GRACE } from "./auto-send";
+import { closeSite, lockSite, openSite } from "./site-store";
 import { draftRest } from "./draft-rest";
 import { forgetForm, rememberForm } from "./sent";
 
@@ -183,6 +185,27 @@ export async function startPlay(
   }
 }
 
+/** Fills in and sends one form straight from its window, then says how it went. */
+export async function playOnly(app: Application, qc: QueryClient) {
+  if (play.running) return;
+  await startPlay([app], true, qc);
+  const item = play.items.find((i) => i.app.id === app.id);
+  clearPlay();
+  if (!item) return;
+  if (item.state === "sent")
+    return toast.success(`Sent to ${app.company}`, { body: app.title });
+  toast.info(
+    item.state === "unsure" ? `Check if ${app.company} got it` : `${app.company} needs you`,
+    {
+      body: item.note,
+      action: item.emailed
+        ? undefined
+        : { label: "Open it", onClick: () => openSite(app, true) },
+      duration: 15_000,
+    },
+  );
+}
+
 type Found = { at: FormAt; page: FormPage };
 const MAX_STEPS = 24;
 const PATIENCE = 15 * 60_000;
@@ -220,6 +243,46 @@ async function waitForUser(
     update(app.id, { state: "working" });
   }
   throw new NeedsYou(note);
+}
+
+/**
+ * Goes on by itself after a moment, unless the user skips it. Touching the form
+ * stops the clock: they're changing something, so it waits for them instead.
+ */
+async function countdown(app: Application, at: FormAt, note: string) {
+  const start = Date.now();
+  const until = start + GRACE * 1000;
+  const go = "Go on now";
+  const left = () => Math.max(1, Math.ceil((until - Date.now()) / 1000));
+  const say = () => `${note} Going on in ${left()} seconds. Change anything on the form to stop that.`;
+  update(app.id, { state: "paused", note: say(), go });
+  set({ hidden: false });
+  let choice: Choice | null = null;
+  choose = (c) => (choice = c);
+  const chosen = () => choice as Choice | null;
+  await focusForm(at).catch(() => undefined);
+  let stopped = false;
+  try {
+    while (!stopped) {
+      await pause(1000);
+      if (went.has(app.id)) throw new Went();
+      if (chosen() === "skip") throw new NeedsYou("Skipped before it was sent.");
+      if (chosen() === "continue") return;
+      const seen = await watchForm(at);
+      if (!seen) throw new NeedsYou("Their form was closed before it was sent.");
+      const pages = seen.find((g) => g.tabId === at.tabId)?.pages ?? [];
+      // An extension that can't tell leaves it to the user.
+      stopped = pages.length === 0 || pages.some((p) => p.touched === undefined || p.touched > start);
+      // Pressed while the page was being looked at.
+      if (chosen()) continue;
+      if (!stopped && Date.now() >= until) return;
+      if (!stopped) update(app.id, { note: say() });
+    }
+  } finally {
+    choose = null;
+    update(app.id, { state: "working" });
+  }
+  await waitForUser(app, at, `${note} Press Continue when it’s ready.`, () => false);
 }
 
 const APPLYING =
@@ -357,6 +420,10 @@ async function playOne(
   const asked = new Set<string>();
   // What the profile didn't settle, so Njia suggested it.
   const wrote: string[] = [];
+  /** The page the user last had a countdown on, so there's only one for each. */
+  let shownAt: string | null = null;
+  /** The same for their check that a person is there. */
+  let passedAt: string | null = null;
   const key = (f: Found, id: string, label: string) =>
     `${f.at.tabId} ${f.page.url} ${id} ${label}`;
 
@@ -384,8 +451,10 @@ async function playOne(
           asked.add(key(found, f.id, f.label));
         });
         const yours = page.fields.filter((f) => f.required && !f.value && !filled.has(f.id));
-        // Suggestions never go out before the user has seen them.
-        const check = send && drafted.length > 0;
+        // Suggestions never go out before the user has had a chance to see them.
+        const suggested = send && drafted.length > 0;
+        const auto = suggested && autoSends();
+        const check = suggested && !auto;
         if (yours.length > 0 || check)
           await waitForUser(
             app,
@@ -404,13 +473,18 @@ async function playOne(
             },
             yours.map((f) => f.id),
           );
+        if (auto) {
+          await countdown(app, at, `Njia suggested: ${list(drafted.map((f) => f.label))}.`);
+          shownAt = shape(found);
+        }
       }
       // An answer can bring up more questions, and some buttons only show then.
       found = await again(app, root, at);
       continue;
     }
 
-    if (page.captcha) {
+    if (page.captcha && passedAt !== shape(found)) {
+      passedAt = shape(found);
       await waitForUser(
         app,
         at,
@@ -457,11 +531,19 @@ async function playOne(
       return { state: "sent" };
     }
 
+    if (play.items.length === 1 && autoSends() && shownAt !== shape(found)) {
+      await countdown(app, at, "It’s filled in and ready to send.");
+      shownAt = shape(found);
+      // They may have changed something meanwhile.
+      found = await again(app, root, at);
+      continue;
+    }
+
     note("Sending it");
-    forgetForm(app.id);
     // Recorded first: whatever happens next, it's never sent twice.
     await recordOutcome(app.id, { status: "unsure", url: at.url });
     const result = await sendForm(at, page.submit).catch(() => null);
+    if (result?.status !== "blocked") forgetForm(app.id);
     if (result?.status === "sent") {
       await recordOutcome(app.id, { status: "sent" });
       if (!framed) await closeForm(at).catch(() => undefined);
@@ -487,6 +569,7 @@ async function playOne(
     if (result.final) throw new NeedsYou(result.reason);
     await waitForUser(app, at, fix(result.reason), () => false);
     asked.clear();
+    shownAt = passedAt = null;
     found = await reach(app, root, false);
   }
   throw new NeedsYou("Their form goes on longer than expected.");

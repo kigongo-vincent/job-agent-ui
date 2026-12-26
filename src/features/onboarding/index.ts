@@ -2,6 +2,7 @@
 export {
   ONBOARDING_STEPS,
   type AutonomySettings,
+  type Pick,
   type Country,
   type Education,
   type Experience,

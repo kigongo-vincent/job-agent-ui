@@ -7,7 +7,9 @@ import type { FieldAnswer, FormPage } from "../api/types";
  * the employer's form in the modal's frame or in a tab opened from it.
  */
 export type FormAt = { tabId: number; frameId?: number; url?: string };
-export type ExtensionEvent = { type: "ready" | "loaded" | "fill" | "person" | "choice" | "sent"; at?: FormAt; choice?: "continue" | "skip" };
+/** What was in a field when the form was sent. */
+export type GivenAnswer = { label: string; kind: string; value: string };
+export type ExtensionEvent = { type: "ready" | "loaded" | "fill" | "person" | "choice" | "sent" | "answers"; at?: FormAt; fields?: GivenAnswer[]; choice?: "continue" | "skip" };
 
 type Reply = {
   njia?: string;
@@ -137,6 +139,8 @@ export type Glimpse = {
     /** How many of the fields asked about are still empty. */
     blank: number;
     typing: boolean;
+    /** When the user last pressed or typed anything on it, or 0. Older extensions don't say. */
+    touched?: number;
   }[];
 };
 

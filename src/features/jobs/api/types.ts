@@ -1,4 +1,4 @@
-import type { AdvertSection, Ease } from '@/shared/ui'
+import type { AdvertSection, Ease, Way } from '@/shared/ui'
 
 export type JobChannel = 'email' | 'form' | 'ats'
 export type JobState = 'new' | 'saved' | 'applied' | 'skipped'
@@ -57,7 +57,8 @@ export type PostedWithin = 'any' | '1d' | '7d' | '30d'
 export type JobSearch = {
   q: string
   workModes: Job['workMode'][]
-  channels: JobChannel[]
+  /** How they're applied to. */
+  ways: Way[]
   /** Minimum fit score: 0 any, 55 partial, 70 good, 85 great. */
   minScore: number
   posted: PostedWithin
@@ -68,7 +69,7 @@ export type JobSearch = {
 export const EMPTY_SEARCH: JobSearch = {
   q: '',
   workModes: [],
-  channels: [],
+  ways: [],
   minScore: 0,
   posted: 'any',
   salaryListed: false,

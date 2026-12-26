@@ -285,6 +285,12 @@ export const answerForm = (id: string, page: FormPage, auto = false) =>
     { timeoutMs: 100_000 },
   );
 
+/** Keeps what was in their form, so the next one doesn't ask again. */
+export const keepSentAnswers = (
+  id: string,
+  fields: { label: string; kind: string; value: string }[],
+) => http.post<void>(`/applications/${id}/sent-answers`, { fields });
+
 /** The user sent the form themselves and their site confirmed it, so what Njia still had open no longer matters. */
 export async function markApplied(id: string) {
   // The API takes "sent" only after "unsure", which it may already have.

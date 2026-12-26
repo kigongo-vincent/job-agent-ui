@@ -13,6 +13,7 @@ import { useState } from "react";
 import { cn } from "@/shared/lib/cn";
 import { Button, CompanyLogo, Modal, Switch } from "@/shared/ui";
 import type { Application } from "../api/types";
+import { GRACE, setAutoSend, useAutoSend } from "../model/auto-send";
 import { canPlay, useExtension } from "../model/extension";
 import {
   clearPlay,
@@ -36,6 +37,7 @@ export function PlayApplications({ apps }: { apps: Application[] }) {
   const [open, setOpen] = useState(false);
   const [setup, setSetup] = useState(false);
   const [send, setSend] = useState(true);
+  const auto = useAutoSend();
   const ready = apps.filter(playable);
   const unfinished = apps.filter(
     (a) => a.stage === "draft" && a.missing > 0 && a.channel !== "manual",
@@ -124,7 +126,7 @@ export function PlayApplications({ apps }: { apps: Application[] }) {
                     ? () => {
                         setOpen(false);
                         clearPlay();
-                        openSite(i.app);
+                        openSite(i.app, true);
                       }
                     : undefined
                 }
@@ -151,6 +153,25 @@ export function PlayApplications({ apps }: { apps: Application[] }) {
                   label="Send them too"
                 />
               </label>
+              {send && (
+                <label className="flex items-center gap-4 rounded-lg bg-surface-2 p-4">
+                  <span className="min-w-0 flex-1 space-y-0.5">
+                    <span className="block text-sm font-medium text-fg">
+                      Don’t wait for me to check
+                    </span>
+                    <span className="block text-sm text-fg-muted">
+                      {auto
+                        ? `Answers Njia suggests are sent after ${GRACE} seconds unless you stop it.`
+                        : "Njia waits for you to check any answer it suggests."}
+                    </span>
+                  </span>
+                  <Switch
+                    checked={auto}
+                    onCheckedChange={setAutoSend}
+                    label="Don’t wait for me to check"
+                  />
+                </label>
+              )}
               {unfinished > 0 && (
                 <p className="text-sm text-fg-muted">
                   {unfinished === 1

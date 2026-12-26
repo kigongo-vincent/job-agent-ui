@@ -5,7 +5,7 @@ import { usePhone } from '@/shared/hooks/use-phone'
 import { useTab } from '@/shared/hooks/use-tab'
 import { useDebouncedValue } from '@/shared/hooks/use-debounced-value'
 import { useOnVisible } from '@/shared/hooks/use-on-visible'
-import { Button, Chip, EmptyState, Input, Segmented, Skeleton } from '@/shared/ui'
+import { Button, Chip, EmptyState, Input, Segmented, Skeleton, WAYS } from '@/shared/ui'
 import { cn } from '@/shared/lib/cn'
 import { toast } from '@/shared/lib/toast'
 import { stagger } from '@/shared/lib/motion'
@@ -198,11 +198,6 @@ const MODE_LABEL = {
   hybrid: 'Hybrid',
   onsite: 'On-site',
 } as const
-const CHANNEL_LABEL = {
-  email: 'Email',
-  form: 'Web form',
-  ats: 'ATS form',
-} as const
 const FIT_LABEL: Record<number, string> = {
   55: 'Partial fit or better',
   70: 'Good fit or better',
@@ -222,10 +217,10 @@ function ActiveFilters({ value: v, onChange }: { value: JobSearch; onChange: (s:
       label: MODE_LABEL[m],
       remove: () => onChange({ ...v, workModes: v.workModes.filter((x) => x !== m) }),
     })),
-    ...v.channels.map((c) => ({
-      key: `c-${c}`,
-      label: CHANNEL_LABEL[c],
-      remove: () => onChange({ ...v, channels: v.channels.filter((x) => x !== c) }),
+    ...WAYS.filter((w) => v.ways.includes(w.value)).map((w) => ({
+      key: `w-${w.value}`,
+      label: w.label,
+      remove: () => onChange({ ...v, ways: v.ways.filter((x) => x !== w.value) }),
     })),
     ...(v.minScore
       ? [

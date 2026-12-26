@@ -23,7 +23,7 @@ export const jobsQuery = (filter: JobsFilter, search: JobSearch = EMPTY_SEARCH) 
           limit: PAGE_SIZE,
           q: search.q.trim(),
           workModes: search.workModes.join(','),
-          channels: search.channels.join(','),
+          ways: search.ways.join(','),
           minScore: search.minScore || undefined,
           posted: search.posted === 'any' ? undefined : search.posted,
           salaryListed: search.salaryListed || undefined,

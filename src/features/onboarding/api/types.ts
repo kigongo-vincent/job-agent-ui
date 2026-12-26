@@ -94,12 +94,17 @@ export type SearchProfileDraft = {
 
 export type AutonomyLevel = "manual" | "review" | "threshold" | "autonomous";
 
+/** How closely a job must match before the agent picks it by itself. */
+export type Pick = "broad" | "balanced" | "close" | "exact";
+
 export type AutonomySettings = {
   level: AutonomyLevel;
   threshold: number; // match score 0–100, used when level = threshold
   /** forms: read them and get the answers ready. submitForms: also fill them in and send them. */
   channels: { email: boolean; forms: boolean; submitForms?: boolean };
   dailyCap: number;
+  /** Empty until chosen, which is the same as balanced. */
+  pick?: Pick | "";
 };
 
 export type RoleSuggestions = { titles: string[]; skills: string[] };

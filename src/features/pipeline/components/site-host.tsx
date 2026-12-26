@@ -10,15 +10,16 @@ import {
 } from "@phosphor-icons/react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { env } from "@/config/env";
 import { cn } from "@/shared/lib/cn";
 import { toast } from "@/shared/lib/toast";
-import { Button, CompanyLogo, Segmented, Skeleton } from "@/shared/ui";
-import { markApplied, pipelineKeys, recordOutcome, useFormPage, useSendDraft } from "../api/queries";
+import { Button, CompanyLogo, Segmented, Skeleton, Switch } from "@/shared/ui";
+import { keepSentAnswers, markApplied, pipelineKeys, recordOutcome, useFormPage, useSendDraft } from "../api/queries";
 import type { Application, FormPageInfo } from "../api/types";
-import { onExtension, seesSent } from "../model/extension";
-import { sentByUser } from "../model/play";
+import { autoSends, GRACE, setAutoSend, useAutoSend } from "../model/auto-send";
+import { canPlay, onExtension, seesSent } from "../model/extension";
+import { playable, playOnly, sentByUser } from "../model/play";
 import { forgetForm, formOn } from "../model/sent";
 import { closeSite, closeSiteOf, useSiteHost } from "../model/site-store";
 import { useAutofill, type FillState } from "../model/use-autofill";
@@ -27,7 +28,7 @@ import { FORM_SANDBOX, PlayFrame } from "./play-frame";
 
 /** Mount once (the app shell). Anything can then call openSite(app). */
 export function SiteHost() {
-  const { app, open } = useSiteHost();
+  const { app, open, byHand } = useSiteHost();
   useSentForms();
   return (
     <>
@@ -36,7 +37,7 @@ export function SiteHost() {
       <Dialog.Root open={open} onOpenChange={(o) => !o && closeSite()}>
         <Dialog.Portal>
           <Dialog.Overlay className="drawer-overlay fixed inset-0 z-40 bg-overlay" />
-          {app && <Site key={app.id} app={app} />}
+          {app && <Site key={app.id} app={app} byHand={byHand} />}
         </Dialog.Portal>
       </Dialog.Root>
     </>
@@ -49,8 +50,11 @@ function useSentForms() {
   useEffect(
     () =>
       onExtension((e) => {
-        const id = e.type === "sent" && e.at && formOn(e.at.tabId);
-        if (!id) return;
+        const id = e.at && formOn(e.at.tabId);
+        // Nothing the user waits for, so a failure only means being asked again.
+        if (id && e.type === "answers" && e.fields)
+          keepSentAnswers(id, e.fields).catch(() => undefined);
+        if (!id || e.type !== "sent") return;
         forgetForm(id);
         sentByUser(id);
         markApplied(id).then(
@@ -73,7 +77,7 @@ function useSentForms() {
 const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 
 /** Their form beside your answers when their site allows it, or else a small window that opens it in a tab. */
-function Site({ app }: { app: Application }) {
+function Site({ app, byHand }: { app: Application; byHand: boolean }) {
   const { data, error, isPending } = useFormPage(app.id);
   const { on, state, fill, loaded } = useAutofill(app.id, !!data?.fillable);
   const [tab, setTab] = useState<"form" | "answers">("form");
@@ -106,8 +110,20 @@ function Site({ app }: { app: Application }) {
     });
   }, [emailed, app.company, qc]);
 
+  // With sending turned on, opening the form is all the user does. Only decided
+  // once, so turning it on here never throws away what's already in the form.
+  const canSend = on && canPlay() && playable(app) && !!data?.fillable && !data.maybeSent;
+  const auto = useAutoSend();
+  const decided = useRef(false);
+  useEffect(() => {
+    if (!data || !on || decided.current) return;
+    decided.current = true;
+    if (canSend && !byHand && autoSends()) void playOnly(app, qc);
+  }, [data, on, canSend, byHand, app, qc]);
+
   const onFill = () => {
     if (!on) return setSetup(true);
+    if (canSend && auto && !byHand && !framed && !opened) return void playOnly(app, qc);
     if (!data || framed || opened) return fill();
     // Nothing to fill until it's open. The extension fills it once it loads.
     setOpened(true);
@@ -234,12 +250,28 @@ function Site({ app }: { app: Application }) {
             opened={opened}
             onOpen={() => setOpened(true)}
             onFill={onFill}
+            sends={canSend && auto && !byHand}
           />
           {on && <Progress state={state} />}
           <Answers page={data} wide />
         </div>
       )}
 
+      {canSend && !emailed && (
+        <label className="flex shrink-0 items-center gap-4 px-4 pt-3 sm:px-6">
+          <span className="min-w-0 flex-1 text-sm">
+            <span className="block font-medium text-fg">Send forms once they’re filled in</span>
+            <span className="block text-fg-muted">
+              {!auto
+                ? "Off. You check each one and send it."
+                : framed || opened || byHand
+                  ? "On from the next form you open. Send this one yourself."
+                  : `On. You get ${GRACE} seconds to stop each one.`}
+            </span>
+          </span>
+          <Switch checked={auto} onCheckedChange={setAutoSend} label="Send forms once they’re filled in" />
+        </label>
+      )}
       {data && !data.maybeSent && !emailed && (
         <Footer
           app={app}
@@ -302,11 +334,14 @@ function OpenForm({
   opened,
   onOpen,
   onFill,
+  sends,
 }: {
   page: FormPageInfo;
   opened: boolean;
   onOpen: () => void;
   onFill: () => void;
+  /** Njia also sends it. */
+  sends: boolean;
 }) {
   const host = hostOf(page.url);
   const [title, text] = !page.fillable
@@ -317,7 +352,7 @@ function OpenForm({
         : [`${host} only has the advert`, "Njia opens it in a new tab. Press Apply there, and Njia fills in the form that opens."]
       : opened
         ? ["Their form is open in another tab", "Njia fills it in once it has loaded. Check it, then send it."]
-        : [`${host} opens in a new tab`, "Njia opens their form and fills it in. You check it and send it."];
+        : [`${host} opens in a new tab`, sends ? "Njia opens their form, fills it in and sends it." : "Njia opens their form and fills it in. You check it and send it."];
   const link = (label: string, variant: "primary" | "secondary" | "ghost") => (
     <Button
       variant={variant}
@@ -342,7 +377,7 @@ function OpenForm({
         ) : page.fillable ? (
           <>
             <Button onClick={onFill} leading={<MagicWand />}>
-              {page.advert ? "Open the advert" : "Fill it in for me"}
+              {page.advert ? "Open the advert" : sends ? "Fill it in and send it" : "Fill it in for me"}
             </Button>
             {link("Only open it", "ghost")}
           </>

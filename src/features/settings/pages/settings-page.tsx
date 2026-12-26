@@ -25,7 +25,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useSession, useSignOut, type GoogleGrants } from "@/features/auth";
 import { useClearApplications } from "@/features/pipeline";
 import { fitOf } from "@/features/jobs";
-import type { AutonomySettings } from "@/features/onboarding";
+import type { AutonomySettings, Pick } from "@/features/onboarding";
 import { useTab } from "@/shared/hooks/use-tab";
 import {
   Badge,
@@ -99,6 +99,29 @@ const LEVELS: {
     value: "autonomous",
     label: "Autonomous",
     body: "Email applications for every good match are sent without asking. You only finish the ones on employers’ own sites.",
+  },
+];
+
+const PICKS: { value: Pick; label: string; body: string }[] = [
+  {
+    value: "broad",
+    label: "Broad",
+    body: "Fair matches too, and adverts that don’t say much. The most applications.",
+  },
+  {
+    value: "balanced",
+    label: "Balanced",
+    body: "Good matches, even if the role or level is a little off.",
+  },
+  {
+    value: "close",
+    label: "Close",
+    body: "Strong matches only, in the kind of role you want and at your level.",
+  },
+  {
+    value: "exact",
+    label: "Exact",
+    body: "Only jobs where your role, level, skills and experience all match. The fewest applications.",
   },
 ];
 
@@ -200,6 +223,7 @@ export function SettingsPage() {
   });
   const slideAutonomy = (k: "threshold" | "dailyCap") =>
     slide((v) => ({ autonomy: { ...data.autonomy, [k]: v } }));
+  const picksAlone = ["threshold", "autonomous"].includes(data.autonomy.level);
   const level = LEVELS.find((l) => l.value === data.autonomy.level);
 
   return (
@@ -350,7 +374,10 @@ export function SettingsPage() {
                 options={LEVELS}
                 className="flex w-full max-sm:hidden"
               />
-              <LevelList
+              <ChoiceList
+                className="sm:hidden"
+                label="Autonomy level"
+                options={LEVELS}
                 value={data.autonomy.level}
                 onChange={(l) => void setLevel(l)}
               />
@@ -415,6 +442,32 @@ export function SettingsPage() {
                   )
                 }
               />
+            </Block>
+
+            <Block
+              title="How picky to be"
+              sub={
+                picksAlone
+                  ? "Which jobs the agent may apply to by itself."
+                  : "Used once autonomy is Threshold or Autonomous. Until then, you pick the jobs."
+              }
+            >
+              <ChoiceList
+                label="How picky to be"
+                options={PICKS}
+                value={data.autonomy.pick || "balanced"}
+                onChange={(pick) =>
+                  patchAutonomy(
+                    { pick },
+                    `Picking jobs: ${PICKS.find((p) => p.value === pick)?.label}`,
+                  )
+                }
+              />
+              {data.autonomy.level === "threshold" && (
+                <p className="text-sm text-fg-muted">
+                  The fit you set under Autonomy counts too.
+                </p>
+              )}
             </Block>
 
             <Block
@@ -537,39 +590,41 @@ export function SettingsPage() {
 }
 
 /** Phones: one row per level with what it means, instead of four cramped tabs. */
-function LevelList({
+function ChoiceList<T extends string>({
+  label,
+  options,
   value,
   onChange,
+  className,
 }: {
-  value: AutonomySettings["level"];
-  onChange: (l: AutonomySettings["level"]) => void;
+  label: string;
+  options: { value: T; label: string; body: string }[];
+  value: T;
+  onChange: (v: T) => void;
+  className?: string;
 }) {
   return (
-    <div
-      role="radiogroup"
-      aria-label="Autonomy level"
-      className="space-y-1 sm:hidden"
-    >
-      {LEVELS.map((l) => (
+    <div role="radiogroup" aria-label={label} className={cn("space-y-1", className)}>
+      {options.map((o) => (
         <button
-          key={l.value}
+          key={o.value}
           type="button"
           role="radio"
-          aria-checked={value === l.value}
-          onClick={() => onChange(l.value)}
+          aria-checked={value === o.value}
+          onClick={() => onChange(o.value)}
           className={cn(
             "flex w-full items-center gap-3 rounded-lg px-3.5 py-3 text-left",
-            value === l.value ? "bg-surface-2" : "text-fg-muted",
+            value === o.value ? "bg-surface-2" : "text-fg-muted",
           )}
         >
           <span className="min-w-0 flex-1 space-y-0.5">
-            <span className="block font-medium text-fg">{l.label}</span>
-            <span className="block text-sm text-fg-muted">{l.body}</span>
+            <span className="block font-medium text-fg">{o.label}</span>
+            <span className="block text-sm text-fg-muted">{o.body}</span>
           </span>
           <CheckCircle
             className={cn(
               "size-5 shrink-0 text-primary-ink",
-              value !== l.value && "invisible",
+              value !== o.value && "invisible",
             )}
           />
         </button>

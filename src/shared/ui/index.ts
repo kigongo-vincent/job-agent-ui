@@ -1,4 +1,5 @@
 export * from './apply-hint'
+export { WAYS, type Way } from '../lib/ways'
 export { Advert, Bullets, type AdvertSection } from './advert'
 export { Avatar } from './avatar'
 export { Badge } from './badge'
