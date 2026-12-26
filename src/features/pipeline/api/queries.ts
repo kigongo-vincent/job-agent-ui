@@ -300,6 +300,14 @@ export const helpAnswer = (
     { timeoutMs: 100_000 },
   );
 
+/** Searches the web for what the user asks about a question. It writes no answer. */
+export const lookUp = (id: string, question: string, chat: AnswerTurn[]) =>
+  http.post<{ found: string }>(
+    `/applications/${id}/lookups`,
+    { question, chat },
+    { timeoutMs: 100_000 },
+  );
+
 /** Keeps what was in their form, so the next one doesn't ask again. */
 export const keepSentAnswers = (
   id: string,

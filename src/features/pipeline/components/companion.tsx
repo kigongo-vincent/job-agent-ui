@@ -1,16 +1,25 @@
-import { CheckCircle, PaperPlaneRight, Sparkle, X } from "@phosphor-icons/react";
+import { CheckCircle, MagnifyingGlass, PaperPlaneRight, Sparkle, X } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/shared/lib/cn";
 import { toast } from "@/shared/lib/toast";
 import { Button, Chip, Textarea } from "@/shared/ui";
-import { helpAnswer, type AnswerTurn } from "../api/queries";
+import { helpAnswer, lookUp, type AnswerTurn } from "../api/queries";
 import type { FieldAnswer } from "../api/types";
 import { fillForm, watchForm } from "../model/extension";
 import type { OpenQuestions } from "../model/use-autofill";
 
-type Message = AnswerTurn & { answers?: FieldAnswer[]; placed?: boolean; /** Never sent to the AI. */ own?: boolean };
+type Message = AnswerTurn & {
+  answers?: FieldAnswer[];
+  placed?: boolean;
+  /** Never sent to the AI. */ own?: boolean;
+  /** Asked of the web, or found there. */ search?: boolean;
+};
 const brief = (label: string) => (label.length > 90 ? `${label.slice(0, 88).trimEnd()}…` : label);
+
+/** "Check for me how this school ranks" is a request, never an answer. */
+const ASKS_TO_LOOK =
+  /^((please|kindly|njia|can you|could you|help me)[,\s]+)*(check|look (it |this |that )?up|look for|search (for|the|online|on)|find (out|me))\b/i;
 
 type Field = OpenQuestions["fields"][number];
 /** More than this are easier to type than to look through. */
@@ -131,18 +140,54 @@ export function Companion({
     onSuccess: ({ reply, answers }, turns) => {
       setChat([...turns, { by: "njia", text: reply, answers }]);
       // Longer answers are Njia's wording, so the user reads those first.
-      if (current && current.kind !== "long" && answers.length > 0) place.mutate({ n: turns.length, answers });
+      const looked = turns.at(-1)?.search;
+      if (current && current.kind !== "long" && !looked && answers.length > 0)
+        place.mutate({ n: turns.length, answers });
     },
     onError: (e, turns) => {
+      toast.error("No answer", { body: e.message });
+      if (turns.at(-1)?.by !== "user") return;
       // Theirs to send again.
       setChat(turns.slice(0, -1));
       setText(turns.at(-1)?.text ?? "");
-      toast.error("No answer", { body: e.message });
     },
   });
-  const busy = !looked || ask.isPending || place.isPending || next.isPending;
+  const look = useMutation({
+    mutationFn: (turns: Message[]) =>
+      lookUp(
+        applicationId,
+        current?.label ?? "",
+        turns
+          .filter((t) => t.search)
+          .slice(-6)
+          .map(({ by, text }) => ({ by, text })),
+      ),
+    onSuccess: ({ found }, asked) => {
+      const turns: Message[] = [...asked, { by: "njia", text: found, own, search: true }];
+      setChat(turns);
+      // Theirs to write when AI has no business with it.
+      if (!own) ask.mutate(turns);
+    },
+    onError: (e, turns) => {
+      setChat(turns.slice(0, -1));
+      setText(turns.at(-1)?.text ?? "");
+      toast.error("Not looked up", { body: e.message });
+    },
+  });
+  const busy = !looked || look.isPending || ask.isPending || place.isPending || next.isPending;
+  const search = (request: string) => {
+    if (busy) return;
+    const turns: Message[] = [
+      ...chat,
+      { by: "user", text: request.trim() || "Look this up for me", own, search: true },
+    ];
+    setChat(turns);
+    setText("");
+    look.mutate(turns);
+  };
   const say = (said: string) => {
     if (!said.trim() || busy) return;
+    if (ASKS_TO_LOOK.test(said.trim())) return search(said);
     if (current && own) {
       const answer = answerAsSaid(current, said.trim());
       if (!answer)
@@ -193,7 +238,8 @@ export function Companion({
       <div aria-live="polite" className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-3 text-sm">
         {ownWords && (
           <p className="rounded-lg bg-warning-soft p-3 text-warning-fg">
-            This employer doesn’t allow AI, so Njia only asks. What you write goes in exactly as you put it.
+            This employer doesn’t allow AI, so Njia only asks and looks things up. What you write goes in exactly as you
+            put it.
           </p>
         )}
         {missing.length > 0 ? (
@@ -255,6 +301,11 @@ export function Companion({
             Thinking…
           </p>
         )}
+        {look.isPending && (
+          <p role="status" className="text-fg-muted">
+            Searching the web…
+          </p>
+        )}
         {!looked && (
           <p role="status" className="text-fg-muted">
             Checking what’s left…
@@ -263,13 +314,20 @@ export function Companion({
         {current && !busy && (
           <div className="flex flex-wrap items-center gap-2">
             {own && !current.options?.length && current.kind !== "tick" && (
-              <p className="w-full text-xs text-fg-muted">Goes in exactly as you write it. No AI sees it.</p>
+              <p className="w-full text-xs text-fg-muted">
+                Goes in exactly as you write it. To have Njia search first, start with “check”.
+              </p>
             )}
             {choicesOf(current).map((o) => (
               <Chip key={o} onToggle={() => say(o)} className="h-auto min-h-8 py-1.5 text-left">
                 {o}
               </Chip>
             ))}
+            {current.kind !== "tick" && !(own && current.options?.length) && (
+              <Button size="sm" variant="ghost" onClick={() => search(text)} leading={<MagnifyingGlass />}>
+                Look it up
+              </Button>
+            )}
             <Button size="sm" variant="ghost" onClick={skip}>
               Skip
             </Button>
