@@ -416,7 +416,7 @@ function Sent({ app }: { app: ApplicationDetail }) {
               : "You send this one yourself, the way the advert asks. Njia has your answers and files ready."
             : "You sent this one yourself. Njia can’t see it, so replies arrive by email."}
         </p>
-        {app.job?.applyUrl && app.stage === "draft" && app.missing === 0 ? (
+        {app.job?.applyUrl && app.stage === "draft" ? (
           <Button
             size="sm"
             variant="secondary"

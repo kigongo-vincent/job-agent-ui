@@ -9,13 +9,13 @@ import {
   X,
 } from "@phosphor-icons/react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { env } from "@/config/env";
 import { cn } from "@/shared/lib/cn";
 import { toast } from "@/shared/lib/toast";
 import { Button, CompanyLogo, Segmented, Skeleton } from "@/shared/ui";
-import { pipelineKeys, useFormPage, useSendDraft } from "../api/queries";
+import { pipelineKeys, recordOutcome, useFormPage, useSendDraft } from "../api/queries";
 import type { Application, FormPageInfo } from "../api/types";
 import { closeSite, useSiteHost } from "../model/site-store";
 import { useAutofill, type FillState } from "../model/use-autofill";
@@ -47,7 +47,7 @@ function Site({ app }: { app: Application }) {
   const [tab, setTab] = useState<"form" | "answers">("form");
   const [opened, setOpened] = useState(false);
   const [setup, setSetup] = useState(false);
-  const framed = !!data?.framed;
+  const framed = !!data?.framed && !data.maybeSent;
 
   // The extension announces itself as soon as it's added.
   const adding = setup && on;
@@ -137,6 +137,8 @@ function Site({ app }: { app: Application }) {
           </p>
           <Skeleton className="h-56 rounded-xl" />
         </div>
+      ) : data.maybeSent ? (
+        <MaybeSent app={app} url={data.url} />
       ) : framed ? (
         <>
           <div className="px-4 pb-3 lg:hidden">
@@ -151,6 +153,11 @@ function Site({ app }: { app: Application }) {
               ]}
             />
           </div>
+          {data.advert && state.step === "idle" && (
+            <p className="px-4 pb-3 text-sm text-fg-muted sm:px-6">
+              This is only the advert. Press Apply on it, and Njia fills in the form that opens.
+            </p>
+          )}
           {/* The form can be long, so say how filling goes where it's always seen. */}
           {on && state.step !== "idle" && (
             <div
@@ -201,7 +208,7 @@ function Site({ app }: { app: Application }) {
         </div>
       )}
 
-      {data && (
+      {data && !data.maybeSent && !emailed && (
         <Footer
           app={app}
           // In the small window, the card above has this button until the form is open.
@@ -213,6 +220,47 @@ function Site({ app }: { app: Application }) {
       )}
       <ExtensionSetup open={setup && !on} onOpenChange={setSetup} />
     </Dialog.Content>
+  );
+}
+
+/** Njia pressed send, or was about to, and never saw it confirmed. Only the user can say what came of it. */
+function MaybeSent({ app, url }: { app: Application; url: string }) {
+  const qc = useQueryClient();
+  const again = useMutation({
+    mutationFn: () =>
+      recordOutcome(app.id, { status: "blocked", reason: "You said it didn’t arrive." }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: pipelineKeys.all }),
+    onError: (e) => toast.error("Not saved", { body: e.message }),
+  });
+  const send = useSendDraft();
+  const onArrived = () =>
+    send.mutate(
+      { id: app.id, update: { answers: {}, documents: {}, message: null } },
+      {
+        onSuccess: closeSite,
+        onError: (e) => toast.error("Not saved", { body: e.message }),
+      },
+    );
+  return (
+    <div className="space-y-4 px-4 pb-6 sm:px-6">
+      <section className="space-y-4 rounded-xl bg-surface-2 p-5">
+        <div className="space-y-1">
+          <h3 className="font-semibold text-fg">Did this one arrive?</h3>
+          <p className="text-sm text-fg-muted">
+            {hostOf(url)} didn’t confirm it. Look for an email from them. If nothing
+            came, Njia finds the form again.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 max-sm:flex-col">
+          <Button onClick={() => again.mutate()} loading={again.isPending}>
+            No, try again
+          </Button>
+          <Button variant="ghost" onClick={onArrived} loading={send.isPending}>
+            Yes, it arrived
+          </Button>
+        </div>
+      </section>
+    </div>
   );
 }
 

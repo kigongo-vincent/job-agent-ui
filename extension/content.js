@@ -8,9 +8,9 @@
 
   window.addEventListener('message', async (e) => {
     if (e.source !== window || e.origin !== location.origin || e.data?.njia !== 'page') return
-    const { id, type, at, answers, url, press, ids } = e.data
+    const { id, type, at, answers, url, press, ids, status } = e.data
     try {
-      tell({ id, result: await chrome.runtime.sendMessage({ type, at, answers, url, press, ids }) })
+      tell({ id, result: await chrome.runtime.sendMessage({ type, at, answers, url, press, ids, status }) })
     } catch {
       // The extension was updated or removed since this page opened.
       tell({ id, error: 'Refresh this page, then try again.' })

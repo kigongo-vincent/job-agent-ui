@@ -6,7 +6,7 @@ import type { FieldAnswer, FormPage } from "../api/types";
  * the employer's form in the modal's frame or in a tab opened from it.
  */
 export type FormAt = { tabId: number; frameId?: number; url?: string };
-export type ExtensionEvent = { type: "ready" | "loaded" | "fill" | "person"; at?: FormAt };
+export type ExtensionEvent = { type: "ready" | "loaded" | "fill" | "person" | "choice"; at?: FormAt; choice?: "continue" | "skip" };
 
 type Reply = {
   njia?: string;
@@ -33,15 +33,15 @@ export function onExtension(cb: (e: ExtensionEvent) => void) {
   return () => window.removeEventListener("message", listen);
 }
 
-const atLeast = (wanted: number) => {
-  const [major = 0, minor = 0] = (document.documentElement.dataset.njiaExtension ?? "0.0")
+const atLeast = (minorWanted: number, patchWanted: number) => {
+  const [major = 0, minor = 0, patch = 0] = (document.documentElement.dataset.njiaExtension ?? "0.0")
     .split(".")
     .map(Number);
-  return major > 1 || (major === 1 && minor >= wanted);
+  if (major !== 1) return major > 1;
+  return minor > minorWanted || (minor === minorWanted && patch >= patchWanted);
 };
-/** Playing needs version 1.1 or later, and playing inside Njia 1.2. */
-export const canPlay = () => atLeast(1);
-export const canFrame = () => atLeast(2);
+/** Earlier versions could take another button on an advert for the send button. */
+export const canPlay = () => atLeast(2, 1);
 
 export const useExtension = () => useSyncExternalStore(onExtension, here);
 
@@ -115,6 +115,8 @@ export type Glimpse = {
     captcha: boolean;
     password: boolean;
     controls: number;
+    /** It has a button that sends it or leads on. */
+    goes: boolean;
     labels: string[];
     file: boolean;
     /** How many of the fields asked about are still empty. */
@@ -126,6 +128,18 @@ export type Glimpse = {
 /** Looks at a tab, and those opened from it, without touching them. Null once they're closed. */
 export const watchForm = (at: FormAt, ids: string[] = []) =>
   ask<Glimpse[] | null>({ type: "watch", at, ids }, 30_000);
+
+/** What the panel on the employer's page says. */
+export type PanelStatus = {
+  state: "working" | "paused" | "done";
+  text: string;
+  step?: string;
+  /** The button that goes on, when Njia is waiting. */
+  go?: string;
+};
+/** Shows it on a tab and those opened from it. Nothing depends on it, so a failure is ignored. */
+export const tellForm = (at: FormAt, status: PanelStatus) =>
+  void ask({ type: "status", at, status }, 10_000).catch(() => undefined);
 
 export const focusForm = (at: FormAt) =>
   ask<true | null>({ type: "focus", at }, 5_000);

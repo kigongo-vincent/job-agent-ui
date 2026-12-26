@@ -3,7 +3,6 @@ import type { QueryClient } from "@tanstack/react-query";
 import { answerForm, formPage, pipelineKeys, recordOutcome } from "../api/queries";
 import type { Application, FormPage } from "../api/types";
 import {
-  canFrame,
   closeForm,
   fillForm,
   focusForm,
@@ -14,6 +13,7 @@ import {
   sendForm,
   showForm,
   startForm,
+  tellForm,
   watchForm,
   type FormAt,
   type Glimpse,
@@ -55,10 +55,30 @@ const set = (next: Partial<Play>) => {
   play = { ...play, ...next };
   subs.forEach((f) => f());
 };
-const update = (id: string, change: Partial<PlayItem>) =>
+const update = (id: string, change: Partial<PlayItem>) => {
   set({
     items: play.items.map((i) => (i.app.id === id ? { ...i, ...change } : i)),
   });
+  tellPage(id);
+};
+
+/** The tab a form is open in, when it isn't inside Njia. */
+let beside: FormAt | null = null;
+/** Says the same on the employer's own page. */
+function tellPage(id: string) {
+  const n = play.items.findIndex((i) => i.app.id === id);
+  const item = play.items[n];
+  if (!beside || !item) return;
+  const paused = item.state === "paused";
+  tellForm(beside, {
+    state: paused ? "paused" : item.state === "working" ? "working" : "done",
+    text:
+      item.note ??
+      (item.state === "sent" ? "Sent. You can close this tab." : "Working on it"),
+    step: play.items.length > 1 ? `${n + 1} of ${play.items.length}` : undefined,
+    go: paused ? (item.go ?? "Continue") : undefined,
+  });
+}
 
 export const usePlay = () =>
   useSyncExternalStore(
@@ -105,6 +125,7 @@ export async function startPlay(
   const warn = (e: BeforeUnloadEvent) => e.preventDefault();
   window.addEventListener("beforeunload", warn);
   const off = onExtension((e) => {
+    if (e.type === "choice" && e.choice) choose?.(e.choice);
     const now = play.items.find((i) => i.state === "working");
     if (e.type === "person" && now)
       update(now.app.id, {
@@ -115,6 +136,7 @@ export async function startPlay(
     await startForm();
     for (const app of apps) {
       if (play.stopping) break;
+      beside = null;
       const note = (text: string) => update(app.id, { note: text });
       update(app.id, { state: "working", note: "Finding their form" });
       try {
@@ -135,6 +157,7 @@ export async function startPlay(
     });
   } finally {
     off();
+    beside = null;
     window.removeEventListener("beforeunload", warn);
     lockSite(false);
     set({ running: false, stopping: false, frame: null });
@@ -188,10 +211,11 @@ function isForm(p: {
   url: string;
   about: string;
   password: boolean;
+  goes: boolean;
   file: boolean;
   labels: string[];
 }) {
-  if (p.password) return false;
+  if (p.password || !p.goes) return false;
   if (p.file) return true;
   const words = `${p.url} ${p.about} ${p.labels.join(" ")}`.replace(/[/_-]/g, " ");
   return (
@@ -283,16 +307,19 @@ async function playOne(
   note("Opening their form");
   let base: FormAt | null = null;
   let first: Found | null = null;
-  if (info.framed && canFrame()) {
+  if (info.framed) {
     set({ frame: { id: app.id, url: info.url } });
     base = await frameForm();
-    first = base && (await inFrame(base));
+    first = base && (info.advert ? await reach(app, base, true) : await inFrame(base));
     if (!first) set({ frame: null });
   }
-  const framed = !!first;
+  // An advert's Apply button may open the form in a tab of its own.
+  const framed = !!first && first.at.tabId === base?.tabId && !!play.frame;
   if (!first || !base) {
     base = await showForm(info.url);
     if (!base) throw new NeedsYou("Their form didn’t open.");
+    beside = base;
+    tellPage(app.id);
     first = await reach(app, base, info.advert);
   }
   const root = base;

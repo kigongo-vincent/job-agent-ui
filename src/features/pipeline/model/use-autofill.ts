@@ -5,14 +5,37 @@ import {
   onExtension,
   readForm,
   startForm,
+  tellForm,
   useExtension,
   type FormAt,
+  type PanelStatus,
 } from "./extension";
 
 export type FillState =
   | { step: "idle" | "reading" | "answering" | "filling" }
   | { step: "done"; filled: number; left: string[] }
   | { step: "stopped"; reason: string };
+
+/** What the panel on the employer's page says. */
+function panelOf(s: FillState): PanelStatus {
+  if (s.step === "stopped") return { state: "done", text: s.reason };
+  if (s.step === "done")
+    return {
+      state: "done",
+      text: `${s.filled === 1 ? "1 answer" : `${s.filled} answers`} filled in. ${
+        s.left.length ? `Only you can answer: ${s.left.slice(0, 3).join(", ")}${s.left.length > 3 ? "…" : ""}. ` : ""
+      }Check them, then send it.`,
+    };
+  return {
+    state: "working",
+    text:
+      s.step === "answering"
+        ? "Writing your answers"
+        : s.step === "filling"
+          ? "Filling it in"
+          : "Reading their form",
+  };
+}
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -34,7 +57,12 @@ export function useAutofill(id: string, allowed: boolean) {
       // Looking for a form can be overtaken, by the button or by a new page; filling can't.
       const turn = ++latest.current;
       const overtaken = () => turn !== latest.current || !alive.current;
-      const show = (s: FillState) => alive.current && setState(s);
+      let tab = where;
+      const show = (s: FillState) => {
+        if (!alive.current) return;
+        setState(s);
+        if (tab) tellForm(tab, panelOf(s));
+      };
       // This may have overtaken the button, which said it was reading.
       const settle = () =>
         setState((s) => (s.step === "reading" ? { step: "idle" } : s));
@@ -47,6 +75,12 @@ export function useAutofill(id: string, allowed: boolean) {
           if (!overtaken()) found = await readForm(where);
         }
         if (overtaken()) return;
+        tab = found?.at ?? tab;
+        if (!found && byItself && tab)
+          tellForm(tab, {
+            state: "done",
+            text: "No form here yet. Press Apply on this page, and Njia fills in the form that opens.",
+          });
         if (!found)
           return byItself
             ? settle()

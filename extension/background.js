@@ -104,6 +104,34 @@ const look = async (tabId, ids = []) => (await run(tabId, null, lookFrame, [NJIA
 
 const parents = async () => (await chrome.storage.session.get('parents')).parents ?? {}
 
+// What Njia is doing, by the tab it started in.
+const statuses = async () => (await chrome.storage.session.get('statuses')).statuses ?? {}
+
+/** The tab a tab was opened from, and the one before that, up to Njia. */
+const lineOf = (id, up) => {
+  const line = []
+  for (let at = id; at !== undefined && line.length < 20; at = up[at]) line.push(at)
+  return line
+}
+
+/** Draws the panel on a tab. A security check's page is left alone. */
+async function draw(tabId) {
+  const [all, up, tab] = [await statuses(), await parents(), await chrome.tabs.get(tabId).catch(() => null)]
+  const from = lineOf(tabId, up).find((id) => all[id])
+  if (!tab || from === undefined || isNjia(tab.url) || isCheck(tab)) return
+  await within(chrome.scripting.executeScript({ target: { tabId }, files: ['panel.js'], injectImmediately: true }).then(() =>
+    chrome.scripting.executeScript({ target: { tabId }, func: (s) => globalThis.njiaPanel?.(s), args: [all[from]], injectImmediately: true })), 5_000).catch(() => {})
+}
+
+async function say(njiaTab, root, status) {
+  // Inside Njia, the app shows this itself.
+  if (root === njiaTab || !(await mine(njiaTab, root)) || !status) return null
+  await chrome.storage.session.set({ statuses: { ...(await statuses()), [root]: status } })
+  const [from, up] = [await opened(), await parents()]
+  await Promise.all(Object.keys(from).map(Number).filter((id) => from[id] === njiaTab && lineOf(id, up).includes(root)).map(draw))
+  return true
+}
+
 /** What's on a tab and those opened from it, newest first, while the user is busy there. Null once they're all closed. */
 async function watch(njiaTab, root, ids) {
   const [from, up] = [await opened(), await parents()]
@@ -169,6 +197,11 @@ async function send(njiaTab, at, id) {
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   const tab = sender.tab?.id
+  if (tab !== undefined && message.type === 'choice' && ['continue', 'skip'].includes(message.choice)) {
+    // Pressed on the panel, for Njia to act on.
+    void opened().then((from) => from[tab] !== undefined && chrome.tabs.sendMessage(from[tab], { type: 'choice', choice: message.choice, at: { tabId: tab } }, { frameId: 0 }).catch(() => {}))
+    return
+  }
   if (tab === undefined || sender.frameId !== 0 || !isNjia(sender.url)) return
   const work = {
     // A new application: forget the tabs of the last one.
@@ -178,6 +211,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     frame: () => frame(tab),
     show: () => show(tab, message.url),
     watch: () => watch(tab, message.at.tabId, message.ids ?? []),
+    status: () => say(tab, message.at.tabId, message.status),
     focus: () => focus(tab, message.at.tabId),
     press: () => press(tab, message.at, message.press),
     send: () => send(tab, message.at, message.press),
@@ -204,6 +238,8 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
   if (!(tabId in from)) return
   delete from[tabId]
   await setOpened(from)
+  const { [tabId]: _, ...left } = await statuses()
+  await chrome.storage.session.set({ statuses: left })
 })
 
 const tell = async (tabId, type) => {
@@ -214,7 +250,9 @@ const tell = async (tabId, type) => {
 }
 
 chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
-  if (change.status === 'complete' && !isCheck(tab)) void tell(tabId, 'loaded')
+  if (change.status !== 'complete' || isCheck(tab)) return
+  void draw(tabId)
+  void tell(tabId, 'loaded')
 })
 
 // The toolbar button fills in the next page of a longer form.
