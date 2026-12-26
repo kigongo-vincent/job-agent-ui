@@ -11,11 +11,11 @@ const ICON = {
   info: <Info className="size-5 text-info" />,
 } as const
 
-/** Stack of toasts: bottom right, or a banner at the top on phones, clear of buttons and the keyboard. Mount once. */
+/** Stack of toasts: bottom right, or a banner at the top on phones, clear of buttons (those under an employer's form too) and the keyboard. Mount once. */
 export function Toaster() {
   const toasts = useToasts()
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-3 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[60] flex flex-col items-end gap-2 sm:inset-x-auto sm:top-auto sm:right-5 sm:bottom-20 sm:w-96 lg:bottom-5">
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-3 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[60] flex flex-col items-end gap-2 sm:inset-x-auto sm:top-auto sm:right-5 sm:bottom-20 sm:w-96 lg:bottom-5 sm:[body:has([data-form-window])_&]:bottom-44">
       <AnimatePresence initial={false}>
         {toasts.map((t) => (
           <ToastItem key={t.id} toast={t} />

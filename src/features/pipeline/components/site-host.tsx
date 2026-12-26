@@ -22,7 +22,7 @@ import { canPlay, onExtension, seesSent } from "../model/extension";
 import { playable, playOnly, sentByUser } from "../model/play";
 import { forgetForm, formOn } from "../model/sent";
 import { closeSite, closeSiteOf, useSiteHost } from "../model/site-store";
-import { useAutofill, type FillState } from "../model/use-autofill";
+import { named, useAutofill, type FillState } from "../model/use-autofill";
 import { ExtensionNotice, ExtensionSetup } from "./extension-setup";
 import { FORM_SANDBOX, PlayFrame } from "./play-frame";
 
@@ -82,8 +82,11 @@ function Site({ app, byHand }: { app: Application; byHand: boolean }) {
   const { on, state, fill, loaded } = useAutofill(app.id, !!data?.fillable);
   const [tab, setTab] = useState<"form" | "answers">("form");
   const [opened, setOpened] = useState(false);
+  const [landed, setLanded] = useState(false);
   const [setup, setSetup] = useState(false);
   const framed = !!data?.framed && !data.maybeSent;
+
+  useEffect(() => tellResult(state), [state]);
 
   // The extension announces itself as soon as it's added.
   const adding = setup && on;
@@ -132,6 +135,7 @@ function Site({ app, byHand }: { app: Application; byHand: boolean }) {
 
   return (
     <Dialog.Content
+      data-form-window
       // A stray click beside the window mustn't lose a half-filled form.
       onInteractOutside={(e) => e.preventDefault()}
       onOpenAutoFocus={(e) => {
@@ -218,19 +222,25 @@ function Site({ app, byHand }: { app: Application; byHand: boolean }) {
             {/* Hidden rather than removed, so the form keeps what's in it. */}
             <div
               className={cn(
-                "min-w-0 flex-1 overflow-hidden lg:rounded-xl",
+                "relative min-w-0 flex-1 overflow-hidden lg:rounded-xl",
                 tab !== "form" && "max-lg:hidden",
               )}
             >
               <iframe
                 title={`${app.company}’s application form`}
                 src={data.url}
-                onLoad={loaded}
+                onLoad={() => {
+                  setLanded(true);
+                  loaded();
+                }}
                 sandbox={FORM_SANDBOX}
                 allow="clipboard-write"
                 referrerPolicy="strict-origin-when-cross-origin"
                 className="size-full"
               />
+              {data.fillable && on && (
+                <Working label={!landed ? "Opening their form" : isBusy(state) ? BUSY[state.step] : null} step={isBusy(state) ? state.step : null} />
+              )}
             </div>
             <aside
               className={cn(
@@ -393,10 +403,53 @@ const BUSY = {
   reading: "Reading their form",
   answering: "Writing your answers",
   filling: "Filling it in",
+  drafting: "Answering the rest",
 } as const;
+const STEPS = Object.keys(BUSY);
 
 const isBusy = (s: FillState): s is { step: keyof typeof BUSY } =>
   s.step in BUSY;
+
+/** What Njia is doing, over the form so it's seen however far down the user is. Phones have it above the form. */
+function Working({ label, step }: { label: string | null; step: string | null }) {
+  return (
+    <div
+      role="status"
+      className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-4 max-lg:hidden"
+    >
+      {label && (
+        <p className="flex items-center gap-2.5 rounded-full bg-surface-3 px-5 py-3 text-sm font-medium text-fg ring-1 ring-surface-2">
+          <CircleNotch className="size-4.5 animate-spin text-primary-ink" />
+          {label}…
+          {step && (
+            <span className="font-normal text-fg-muted">
+              {STEPS.indexOf(step) + 1} of {STEPS.length}
+            </span>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Says how filling went, wherever the user is on the page. The side panel keeps the details. */
+function tellResult(state: FillState) {
+  if (state.step === "stopped")
+    return void toast.error("The form isn’t filled in", { body: state.reason, duration: 10_000 });
+  if (state.step !== "done") return;
+  const { filled, left, wrote, problem } = state;
+  const body = [
+    problem,
+    left.length > 0 && `Still empty: ${named(left)}.`,
+    wrote.length > 0 && `Njia suggested ${named(wrote)}, so check ${wrote.length === 1 ? "that" : "those"} first.`,
+    !problem && left.length === 0 && wrote.length === 0 && "Check it, then press send on their form.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const title = filled === 1 ? "1 answer filled in" : `${filled} answers filled in`;
+  if (problem || left.length > 0) toast.info(title, { body, duration: 12_000 });
+  else toast.success(title, { body, duration: 10_000 });
+}
 
 function Progress({ state }: { state: FillState }) {
   if (state.step === "idle") return null;

@@ -15,7 +15,7 @@ import {
 } from "./extension";
 
 export type FillState =
-  | { step: "idle" | "reading" | "answering" | "filling" }
+  | { step: "idle" | "reading" | "answering" | "filling" | "drafting" }
   | {
       step: "done";
       filled: number;
@@ -29,7 +29,7 @@ export type FillState =
 
 const brief = (label: string) =>
   label.length > 50 ? `${label.slice(0, 48).trimEnd()}…` : label;
-const named = (labels: string[]) =>
+export const named = (labels: string[]) =>
   `${labels.slice(0, 3).map(brief).join(", ")}${labels.length > 3 ? ` and ${labels.length - 3} more` : ""}`;
 
 /** What the panel on the employer's page says. */
@@ -55,7 +55,9 @@ function panelOf(s: FillState): PanelStatus {
         ? "Writing your answers"
         : s.step === "filling"
           ? "Filling it in"
-          : "Reading their form",
+          : s.step === "drafting"
+            ? "Answering the rest"
+            : "Reading their form",
   };
 }
 
@@ -90,6 +92,8 @@ export function useAutofill(id: string, allowed: boolean) {
         setState((s) => (s.step === "reading" ? { step: "idle" } : s));
       try {
         if (!byItself) show({ step: "reading" });
+        // By itself it may only be the same page again, so keep what was said about it.
+        else setState((s) => (s.step === "idle" ? { step: "reading" } : s));
         // Many sites draw their form a moment after the page loads.
         let found = await readForm(from);
         for (let n = 0; byItself && !found && n < 3 && !overtaken(); n++) {
@@ -127,7 +131,7 @@ export function useAutofill(id: string, allowed: boolean) {
           });
         rememberForm(found.at, id);
         const filled = new Set(answers.map((a) => a.id).filter((a) => !failed.includes(a)));
-        show({ step: "answering" });
+        show({ step: "drafting" });
         let problem: string | undefined;
         const wrote = await draftRest(id, found.at, filled).catch((e: unknown) => {
           problem = e instanceof Error ? e.message : "That didn’t work.";
