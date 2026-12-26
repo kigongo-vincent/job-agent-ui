@@ -96,7 +96,9 @@ function Site({ app, byHand }: { app: Application; byHand: boolean }) {
   useEffect(() => {
     latest.current = state;
   }, [state]);
-  useEffect(() => tellResult(latest.current), [told]);
+  useEffect(() => {
+    tellResult(latest.current);
+  }, [told]);
 
   // The extension announces itself as soon as it's added.
   const adding = setup && on;

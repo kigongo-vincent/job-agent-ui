@@ -83,7 +83,10 @@ export function Companion({
     ask.mutate(turns);
   };
 
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [chat.length, ask.isPending]);
+  useEffect(() => {
+    // Newer Chrome returns a promise here, which React would take for a clean-up and crash on.
+    void end.current?.scrollIntoView({ block: "end" });
+  }, [chat.length, ask.isPending]);
 
   return (
     <section
