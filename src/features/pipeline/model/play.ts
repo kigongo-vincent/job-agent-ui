@@ -58,6 +58,10 @@ type Play = {
   helping: boolean;
 };
 
+/** Whether this play sends what Njia suggested without waiting for the user. */
+let alone = false;
+/** With several to do, a form only the user can finish is left for the end. */
+const movesOn = () => alone && play.items.length > 1;
 let play: Play = { items: [], running: false, stopping: false, frame: null, hidden: false, helping: false };
 const subs = new Set<() => void>();
 const set = (next: Partial<Play>) => {
@@ -107,10 +111,10 @@ export const helpPlay = (helping: boolean) => set({ helping });
 export const skipPlay = () => choose?.("skip");
 export const clearPlay = () => !play.running && set({ items: [] });
 
-/** Web forms with nothing missing. Emails go out on their own way. */
-export const playable = (a: Application) =>
+/** Web forms with nothing missing, or any when Njia answers what's left by itself. Emails go out on their own way. */
+export const playable = (a: Application, answersAll = false) =>
   a.stage === "draft" &&
-  a.missing === 0 &&
+  (answersAll || a.missing === 0) &&
   (a.channel === "form" || a.channel === "ats");
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -133,8 +137,10 @@ export async function startPlay(
   apps: Application[],
   send: boolean,
   qc: QueryClient,
+  byItself = autoSends(),
 ) {
   if (play.running || apps.length === 0) return;
+  alone = send && byItself;
   went.clear();
   closeSite();
   lockSite(true);
@@ -230,7 +236,9 @@ async function waitForUser(
   ready: (seen: Glimpse[]) => boolean,
   ids: string[] = [],
   go?: string,
+  stay = false,
 ) {
+  if (movesOn() && !stay) throw new NeedsYou(note);
   update(app.id, { state: "paused", note, go });
   set({ hidden: false });
   let choice: Choice | null = null;
@@ -268,7 +276,7 @@ async function countdown(app: Application, at: FormAt, note: string) {
   const left = () => Math.max(1, Math.ceil((until - Date.now()) / 1000));
   const say = () => `${note} Going on in ${left()} seconds. Change anything on the form to stop that.`;
   update(app.id, { state: "paused", note: say(), go });
-  set({ hidden: false });
+  if (!movesOn()) set({ hidden: false });
   let choice: Choice | null = null;
   choose = (c) => (choice = c);
   const chosen = () => choice as Choice | null;
@@ -295,7 +303,7 @@ async function countdown(app: Application, at: FormAt, note: string) {
     choose = null;
     update(app.id, { state: "working" });
   }
-  await waitForUser(app, at, `${note} Press Continue when it’s ready.`, () => false);
+  await waitForUser(app, at, `${note} Press Continue when it’s ready.`, () => false, [], undefined, true);
 }
 
 const APPLYING =
@@ -470,10 +478,10 @@ async function playOne(
         update(app.id, { help: helped.length > 0 ? { at, fields: helped, ownWords: !!ownWords, ...asks } : undefined });
         // Suggestions never go out before the user has had a chance to see them.
         const suggested = send && drafted.length > 0;
-        const auto = suggested && autoSends();
+        const auto = suggested && alone;
         const check = suggested && !auto;
         // Njia asks for what's missing. It stays here until the user closes that.
-        if (asks.missing.length > 0) set({ helping: true });
+        if (asks.missing.length > 0 && !movesOn()) set({ helping: true });
         if (yours.length > 0 || check)
           await waitForUser(
             app,
@@ -550,7 +558,7 @@ async function playOne(
       return { state: "sent" };
     }
 
-    if (play.items.length === 1 && autoSends() && shownAt !== shape(found)) {
+    if (play.items.length === 1 && alone && shownAt !== shape(found)) {
       await countdown(app, at, "It’s filled in and ready to send.");
       shownAt = shape(found);
       // They may have changed something meanwhile.

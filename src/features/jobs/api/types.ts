@@ -53,6 +53,8 @@ export type JobPatch = { state?: JobState; feedback?: JobFeedback }
 
 export type PostedWithin = 'any' | '1d' | '7d' | '30d'
 
+export type JobSort = 'fit' | 'newest' | 'closing' | 'company'
+
 /** Search and drawer filters. Sent as query params; empty values are left out. */
 export type JobSearch = {
   q: string
@@ -64,6 +66,9 @@ export type JobSearch = {
   posted: PostedWithin
   salaryListed: boolean
   closingSoon: boolean
+  /** Jobs already applied to are left out unless this is on. */
+  showApplied: boolean
+  sort: JobSort
 }
 
 export const EMPTY_SEARCH: JobSearch = {
@@ -74,6 +79,8 @@ export const EMPTY_SEARCH: JobSearch = {
   posted: 'any',
   salaryListed: false,
   closingSoon: false,
+  showApplied: false,
+  sort: 'fit',
 }
 
 /** Company profile shown on the job's Company tab (SRS F43). */

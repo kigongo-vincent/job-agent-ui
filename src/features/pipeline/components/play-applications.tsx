@@ -14,7 +14,7 @@ import { useState } from "react";
 import { cn } from "@/shared/lib/cn";
 import { Button, CompanyLogo, Modal, Switch } from "@/shared/ui";
 import type { Application } from "../api/types";
-import { GRACE, setAutoSend, useAutoSend } from "../model/auto-send";
+import { GRACE } from "../model/auto-send";
 import { canPlay, useExtension } from "../model/extension";
 import {
   clearPlay,
@@ -39,10 +39,10 @@ export function PlayApplications({ apps }: { apps: Application[] }) {
   const [open, setOpen] = useState(false);
   const [setup, setSetup] = useState(false);
   const [send, setSend] = useState(true);
-  const auto = useAutoSend();
-  const ready = apps.filter(playable);
+  const [auto, setAuto] = useState(true);
+  const ready = apps.filter((a) => playable(a, send && auto));
   const unfinished = apps.filter(
-    (a) => a.stage === "draft" && a.missing > 0 && a.channel !== "manual",
+    (a) => a.stage === "draft" && a.missing > 0 && a.channel !== "manual" && !ready.includes(a),
   ).length;
   const done = items.filter(
     (i) => !["waiting", "working", "paused"].includes(i.state),
@@ -144,7 +144,9 @@ export function PlayApplications({ apps }: { apps: Application[] }) {
                     Send them too
                   </span>
                   <span className="block text-sm text-fg-muted">
-                    {send
+                    {send && auto
+                      ? "Sent applications can’t be undone."
+                      : send
                       ? "Njia waits for you if a site wants a sign-in, a check or an answer it doesn’t have. Sent applications can’t be undone."
                       : "Njia fills them in and you press send on each one."}
                   </span>
@@ -159,18 +161,18 @@ export function PlayApplications({ apps }: { apps: Application[] }) {
                 <label className="flex items-center gap-4 rounded-lg bg-surface-2 p-4">
                   <span className="min-w-0 flex-1 space-y-0.5">
                     <span className="block text-sm font-medium text-fg">
-                      Don’t wait for me to check
+                      Do it all without me
                     </span>
                     <span className="block text-sm text-fg-muted">
                       {auto
-                        ? `Answers Njia suggests are sent after ${GRACE} seconds unless you stop it.`
+                        ? `Njia answers what your profile doesn’t say and sends after ${GRACE} seconds unless you stop it. Forms only you can finish, such as ones that ban AI, are left for the end.`
                         : "Njia waits for you to check any answer it suggests."}
                     </span>
                   </span>
                   <Switch
                     checked={auto}
-                    onCheckedChange={setAutoSend}
-                    label="Don’t wait for me to check"
+                    onCheckedChange={setAuto}
+                    label="Do it all without me"
                   />
                 </label>
               )}
@@ -205,7 +207,7 @@ export function PlayApplications({ apps }: { apps: Application[] }) {
               </Button>
             ) : (
               <Button
-                onClick={() => void startPlay(ready, send, qc)}
+                onClick={() => void startPlay(ready, send, qc, auto)}
                 leading={<Play weight="fill" />}
               >
                 {send ? `Fill in and send ${forms}` : `Fill in ${forms}`}

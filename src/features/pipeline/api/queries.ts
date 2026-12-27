@@ -312,7 +312,9 @@ export const lookUp = (id: string, question: string, chat: AnswerTurn[]) =>
 export const keepSentAnswers = (
   id: string,
   fields: { label: string; kind: string; value: string }[],
-) => http.post<void>(`/applications/${id}/sent-answers`, { fields });
+  /** Their form bans AI, so the user wrote these. */
+  ownWords = false,
+) => http.post<void>(`/applications/${id}/sent-answers`, { fields, ownWords });
 
 /** The user sent the form themselves and their site confirmed it, so what Njia still had open no longer matters. */
 export async function markApplied(id: string) {

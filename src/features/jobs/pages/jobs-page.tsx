@@ -1,4 +1,4 @@
-import { BookmarkSimple, Briefcase, CircleNotch, GlobeHemisphereEast, MagnifyingGlass, Sparkle, SquaresFour, Warning, X } from '@phosphor-icons/react'
+import { BookmarkSimple, Briefcase, CaretUpDown, CircleNotch, GlobeHemisphereEast, MagnifyingGlass, Sparkle, SquaresFour, Warning, X } from '@phosphor-icons/react'
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import { usePhone } from '@/shared/hooks/use-phone'
@@ -10,7 +10,7 @@ import { cn } from '@/shared/lib/cn'
 import { toast } from '@/shared/lib/toast'
 import { stagger } from '@/shared/lib/motion'
 import { useJobs, useWebSearch } from '../api/queries'
-import { EMPTY_SEARCH, type Job, type JobSearch, type JobsFilter } from '../api/types'
+import { EMPTY_SEARCH, type Job, type JobSearch, type JobsFilter, type JobSort } from '../api/types'
 import { FilterDrawer } from '../components/filter-drawer'
 import { activeFilterCount } from '../model/search'
 import { JobCard } from '../components/job-card'
@@ -22,6 +22,13 @@ const EMPTY: Record<JobsFilter, string> = {
   saved: 'Save a job to keep it here.',
   flagged: 'No suspicious jobs found.',
 }
+
+const SORTS: { value: JobSort; label: string }[] = [
+  { value: 'fit', label: 'Best fit' },
+  { value: 'newest', label: 'Newest first' },
+  { value: 'closing', label: 'Closing soonest' },
+  { value: 'company', label: 'Company A to Z' },
+]
 
 export function JobsPage() {
   const [filter, setFilter] = useTab<JobsFilter>(['all', 'new', 'saved', 'flagged'], 'all')
@@ -46,7 +53,7 @@ export function JobsPage() {
       <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight text-fg">Jobs</h1>
-          <p className="text-[0.9375rem] text-fg-muted max-sm:hidden">Best fits first. Open a job to see the full posting and the company.</p>
+          <p className="text-[0.9375rem] text-fg-muted max-sm:hidden">Open a job to see the full posting and the company.</p>
         </div>
         <Segmented
           label="Filter jobs"
@@ -106,7 +113,10 @@ export function JobsPage() {
           <FilterDrawer value={filters} onApply={setFilters} />
           <WebSearchButton />
         </div>
-        <ActiveFilters value={filters} onChange={setFilters} />
+        <div className="flex flex-wrap items-center gap-3">
+          <SortBy value={filters.sort} onChange={(sort) => setFilters((f) => ({ ...f, sort }))} />
+          <ActiveFilters value={filters} onChange={setFilters} />
+        </div>
       </div>
 
       {isPending ? (
@@ -128,7 +138,7 @@ export function JobsPage() {
                 variant="secondary"
                 onClick={() => {
                   setQ('')
-                  setFilters(EMPTY_SEARCH)
+                  setFilters((f) => ({ ...EMPTY_SEARCH, sort: f.sort }))
                 }}
               >
                 Clear search and filters
@@ -138,7 +148,7 @@ export function JobsPage() {
         />
       ) : (
         <div key={filter} className={cn('space-y-10 transition-opacity', isPlaceholderData && 'opacity-60')}>
-          {groupJobs(items).map((g) => (
+          {(filters.sort === 'fit' ? groupJobs(items) : [{ id: 'sorted', ...SORTED[filters.sort], jobs: items }]).map((g) => (
             <section key={g.id} aria-labelledby={`group-${g.id}`} className="space-y-4">
               <div className="space-y-0.5">
                 <h2 id={`group-${g.id}`} className="flex items-center gap-2 text-base font-semibold text-fg">
@@ -172,6 +182,32 @@ export function JobsPage() {
       )}
 
       <JobDetailDrawer id={openId} onClose={() => setOpenId(null)} />
+    </div>
+  )
+}
+
+const SORTED: Record<Exclude<JobSort, 'fit'>, { title: string; body: string }> = {
+  newest: { title: 'Newest first', body: 'By the day they were posted.' },
+  closing: { title: 'Closing soonest', body: 'Jobs without a closing date come last.' },
+  company: { title: 'By company', body: 'From A to Z.' },
+}
+
+function SortBy({ value, onChange }: { value: JobSort; onChange: (s: JobSort) => void }) {
+  return (
+    <div className="relative">
+      <select
+        aria-label="Sort jobs"
+        value={value}
+        onChange={(e) => onChange(e.target.value as JobSort)}
+        className="h-9 appearance-none rounded-md bg-surface-2 pr-9 pl-3 text-sm font-medium text-fg outline-offset-0 focus-visible:outline-2 focus-visible:outline-focus max-sm:h-11"
+      >
+        {SORTS.map((s) => (
+          <option key={s.value} value={s.value}>
+            {s.label}
+          </option>
+        ))}
+      </select>
+      <CaretUpDown aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-fg-muted" />
     </div>
   )
 }
@@ -258,6 +294,7 @@ function ActiveFilters({ value: v, onChange }: { value: JobSearch; onChange: (s:
           },
         ]
       : []),
+    ...(v.showApplied ? [{ key: 'applied', label: 'Applied jobs shown', remove: () => onChange({ ...v, showApplied: false }) }] : []),
   ]
   if (!chips.length) return null
   return (
@@ -267,7 +304,7 @@ function ActiveFilters({ value: v, onChange }: { value: JobSearch; onChange: (s:
           {c.label}
         </Chip>
       ))}
-      <button type="button" onClick={() => onChange({ ...EMPTY_SEARCH, q: v.q })} className="px-1 text-sm font-medium text-fg-muted hover:text-fg hover:underline">
+      <button type="button" onClick={() => onChange({ ...EMPTY_SEARCH, q: v.q, sort: v.sort })} className="px-1 text-sm font-medium text-fg-muted hover:text-fg hover:underline">
         Clear all
       </button>
     </div>

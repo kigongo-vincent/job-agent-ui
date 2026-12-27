@@ -28,6 +28,8 @@ export const jobsQuery = (filter: JobsFilter, search: JobSearch = EMPTY_SEARCH) 
           posted: search.posted === 'any' ? undefined : search.posted,
           salaryListed: search.salaryListed || undefined,
           closingSoon: search.closingSoon || undefined,
+          showApplied: search.showApplied || undefined,
+          sort: search.sort === 'fit' ? undefined : search.sort,
         },
         signal,
       }),

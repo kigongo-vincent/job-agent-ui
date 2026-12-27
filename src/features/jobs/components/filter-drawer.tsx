@@ -57,7 +57,7 @@ export function FilterDrawer({ value, onApply }: { value: JobSearch; onApply: (s
       }
       footer={
         <>
-          <Button variant="ghost" onClick={() => setDraft({ ...EMPTY_SEARCH, q: draft.q })} disabled={activeFilterCount(draft) === 0}>
+          <Button variant="ghost" onClick={() => setDraft({ ...EMPTY_SEARCH, q: draft.q, sort: draft.sort })} disabled={activeFilterCount(draft) === 0}>
             Clear all
           </Button>
           <Button
@@ -109,6 +109,7 @@ export function FilterDrawer({ value, onApply }: { value: JobSearch; onApply: (s
           <h3 className="text-sm font-semibold text-fg">More</h3>
           <ToggleRow label="Salary is listed" checked={draft.salaryListed} onChange={(v) => set({ salaryListed: v })} />
           <ToggleRow label="Closes within a week" checked={draft.closingSoon} onChange={(v) => set({ closingSoon: v })} />
+          <ToggleRow label="Show jobs I’ve applied to" checked={draft.showApplied} onChange={(v) => set({ showApplied: v })} />
         </div>
       </div>
     </Drawer>

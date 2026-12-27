@@ -18,7 +18,7 @@ export function TabBar({ label, items }: { label: string; items: TabBarItem[] })
                 const here = e.currentTarget.pathname === window.location.pathname
                 if (here) document.querySelector('.page-scroll')?.scrollTo({ top: 0, behavior: 'smooth' })
               }}
-              className={cn('flex h-full flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium leading-none', t.active ? 'text-fg' : 'text-fg-subtle')}
+              className={cn('flex h-full flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium leading-none', t.active ? 'font-semibold text-fg' : 'text-fg-muted')}
             >
               <span className={cn('relative text-2xl', t.active && 'text-primary-ink')}>
                 {t.icon}

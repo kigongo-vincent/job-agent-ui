@@ -104,9 +104,14 @@ const LEVELS: {
 
 const PICKS: { value: Pick; label: string; body: string }[] = [
   {
+    value: "any",
+    label: "Everything",
+    body: "Every open job in your line of work, however weak the fit. Only your limits hold it back.",
+  },
+  {
     value: "broad",
     label: "Broad",
-    body: "Fair matches too, and adverts that don’t say much. The most applications.",
+    body: "Fair matches too, and adverts that don’t say much.",
   },
   {
     value: "balanced",
@@ -416,6 +421,7 @@ export function SettingsPage() {
                         ...data.autonomy.channels,
                         forms: v,
                         submitForms: v && !!data.autonomy.channels.submitForms,
+                        answerAll: v && !!data.autonomy.channels.answerAll,
                       },
                     },
                     v
@@ -434,11 +440,31 @@ export function SettingsPage() {
                         ...data.autonomy.channels,
                         forms: v || data.autonomy.channels.forms,
                         submitForms: v,
+                        answerAll: v && !!data.autonomy.channels.answerAll,
                       },
                     },
                     v
                       ? "Njia will send web forms too"
                       : "Web forms wait for you",
+                  )
+                }
+              />
+              <Toggle
+                label="Answer everything, even pay and dates my profile doesn’t give, and send without asking me"
+                checked={!!data.autonomy.channels.answerAll}
+                onChange={(v) =>
+                  patchAutonomy(
+                    {
+                      channels: {
+                        ...data.autonomy.channels,
+                        forms: v || data.autonomy.channels.forms,
+                        submitForms: v || !!data.autonomy.channels.submitForms,
+                        answerAll: v,
+                      },
+                    },
+                    v
+                      ? "Njia answers everything it can"
+                      : "Njia asks you what your profile doesn’t say",
                   )
                 }
               />
@@ -509,7 +535,7 @@ export function SettingsPage() {
                 <Slider
                   label="Applications per day"
                   min={1}
-                  max={30}
+                  max={200}
                   value={data.autonomy.dailyCap}
                   {...slideAutonomy("dailyCap")}
                 />
@@ -518,7 +544,7 @@ export function SettingsPage() {
                 <Slider
                   label="Applications per week"
                   min={5}
-                  max={100}
+                  max={1000}
                   step={5}
                   value={data.weeklyCap}
                   {...slide((v) => ({ weeklyCap: v }))}

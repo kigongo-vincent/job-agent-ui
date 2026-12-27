@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@/shared/lib/cn";
 import { toast } from "@/shared/lib/toast";
 import { Button, Chip, Textarea } from "@/shared/ui";
-import { helpAnswer, lookUp, type AnswerTurn } from "../api/queries";
+import { helpAnswer, keepSentAnswers, lookUp, type AnswerTurn } from "../api/queries";
 import type { FieldAnswer } from "../api/types";
 import { fillForm, watchForm } from "../model/extension";
 import type { OpenQuestions } from "../model/use-autofill";
@@ -115,7 +115,15 @@ export function Companion({
       return { placed, failed: [...new Set(failed)].map(labelOf) };
     },
     onSuccess: ({ placed, failed }, { n }) => {
-      if (placed.length > 0) onPlaced?.(placed.map((a) => a.label));
+      if (placed.length > 0) {
+        onPlaced?.(placed.map((a) => a.label));
+        // Kept now, so it isn't asked again even if this form is never sent.
+        keepSentAnswers(
+          applicationId,
+          placed.map((a) => ({ label: a.label, kind: fields.find((f) => f.id === a.id)?.kind ?? "text", value: a.value })),
+          ownWords,
+        ).catch(() => undefined);
+      }
       if (failed.length > 0)
         toast.error("Not everything went in", { body: `Answer on the form: ${failed.map(brief).join(", ")}` });
       else setChat((c) => c.map((m, i) => (i === n ? { ...m, placed: true } : m)));

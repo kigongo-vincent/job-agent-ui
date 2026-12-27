@@ -122,18 +122,20 @@ export function PlayFrame() {
         <footer
           className={cn(
             "flex shrink-0 flex-wrap items-center gap-3 px-4 py-3 sm:px-6 sm:py-4 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]",
-            paused && "bg-warning-soft",
+            paused && "bg-surface-2",
+            // The help covers this side, and its buttons are needed.
+            paused && helping && help && "sm:pr-102",
           )}
         >
           <p
             role="status"
             className={cn(
               "flex min-w-48 flex-1 items-center gap-2 text-sm",
-              paused ? "text-warning-fg" : "text-fg-muted",
+              paused ? "font-medium text-fg" : "text-fg-muted",
             )}
           >
             {paused ? (
-              <HandWaving className="size-5 shrink-0" />
+              <HandWaving className="size-5 shrink-0 text-warning" />
             ) : (
               <CircleNotch className="size-4 shrink-0 animate-spin" />
             )}
